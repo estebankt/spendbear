@@ -1,0 +1,4 @@
+.DS_Store
+
+# Subdirectory gitignores are comprehensive — delegate to them.
+# See backend/.gitignore and frontend/.gitignore for project-specific rules.

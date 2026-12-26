@@ -1,0 +1,53 @@
+trigger:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - frontend/**
+
+pr:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - frontend/**
+
+variables:
+  NODE_VERSION: '22.x'
+
+stages:
+  - stage: Build
+    jobs:
+      - job: build_and_lint
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - task: NodeTool@0
+            inputs:
+              versionSpec: $(NODE_VERSION)
+            displayName: 'Install Node.js'
+
+          - script: npm ci
+            workingDirectory: frontend
+            displayName: 'Install dependencies'
+
+          - script: npm run lint
+            workingDirectory: frontend
+            displayName: 'Lint'
+
+          - script: npm run build
+            workingDirectory: frontend
+            displayName: 'Build'
+            env:
+              NEXT_PUBLIC_API_URL: $(NEXT_PUBLIC_API_URL)
+              AUTH0_SECRET: $(AUTH0_SECRET)
+              AUTH0_BASE_URL: $(AUTH0_BASE_URL)
+              AUTH0_ISSUER_BASE_URL: $(AUTH0_ISSUER_BASE_URL)
+              AUTH0_CLIENT_ID: $(AUTH0_CLIENT_ID)
+              AUTH0_CLIENT_SECRET: $(AUTH0_CLIENT_SECRET)
+              AUTH0_AUDIENCE: $(AUTH0_AUDIENCE)
+
+          # Deploy stage: placeholder — configure Azure Static Web Apps or
+          # Azure Web App target once hosting is decided

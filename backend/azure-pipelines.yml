@@ -15,11 +15,17 @@ trigger:
   branches:
     include:
       - main
+  paths:
+    include:
+      - backend/**
 
 pr:
   branches:
     include:
       - main
+  paths:
+    include:
+      - backend/**
 
 variables:
   DOTNET_VERSION: '10.x'
@@ -50,12 +56,13 @@ stages:
       displayName: 'Restore'
       inputs:
         command: restore
-        projects: '**/*.csproj'
+        projects: 'backend/**/*.csproj'
 
     - task: DotNetCoreCLI@2
       displayName: 'Build'
       inputs:
         command: build
+        projects: 'backend/**/*.csproj'
         arguments: '--configuration $(BUILD_CONFIGURATION) --no-restore'
 
     - script: |
@@ -66,11 +73,12 @@ stages:
           --logger trx \
           --collect:"XPlat Code Coverage" \
           --results-directory $(Agent.TempDirectory)/TestResults
+      workingDirectory: backend
       displayName: 'Unit Tests'
 
     # These start their own PostgreSQL containers (TestContainers); Docker is preinstalled on ubuntu-latest
     - script: |
-        dotnet test tests/Integration/SpendBear.IntegrationTests \
+        dotnet test backend/tests/Integration/SpendBear.IntegrationTests \
           --configuration $(BUILD_CONFIGURATION) \
           --no-build \
           --logger trx \
@@ -78,7 +86,7 @@ stages:
       displayName: 'Integration Tests'
 
     - script: |
-        dotnet test tests/Api/SpendBear.ApiTests \
+        dotnet test backend/tests/Api/SpendBear.ApiTests \
           --configuration $(BUILD_CONFIGURATION) \
           --no-build \
           --logger trx \
@@ -97,7 +105,7 @@ stages:
       inputs:
         command: publish
         publishWebProjects: false
-        projects: 'src/Api/SpendBear.Api/SpendBear.Api.csproj'
+        projects: 'backend/src/Api/SpendBear.Api/SpendBear.Api.csproj'
         arguments: '--configuration $(BUILD_CONFIGURATION) --no-build --output $(PACKAGE_PATH)'
         zipAfterPublish: true
 
@@ -115,8 +123,8 @@ stages:
 
     - script: |
         dotnet ef migrations bundle \
-          --project src/Modules/Identity/Identity.Infrastructure \
-          --startup-project src/Api/SpendBear.Api \
+          --project backend/src/Modules/Identity/Identity.Infrastructure \
+          --startup-project backend/src/Api/SpendBear.Api \
           --context IdentityDbContext \
           --no-build --configuration Release \
           --self-contained -r linux-x64 \
@@ -126,8 +134,8 @@ stages:
 
     - script: |
         dotnet ef migrations bundle \
-          --project src/Modules/Spending/Spending.Infrastructure \
-          --startup-project src/Api/SpendBear.Api \
+          --project backend/src/Modules/Spending/Spending.Infrastructure \
+          --startup-project backend/src/Api/SpendBear.Api \
           --context SpendingDbContext \
           --no-build --configuration Release \
           --self-contained -r linux-x64 \
@@ -137,8 +145,8 @@ stages:
 
     - script: |
         dotnet ef migrations bundle \
-          --project src/Modules/Budgets/Budgets.Infrastructure \
-          --startup-project src/Api/SpendBear.Api \
+          --project backend/src/Modules/Budgets/Budgets.Infrastructure \
+          --startup-project backend/src/Api/SpendBear.Api \
           --context BudgetsDbContext \
           --no-build --configuration Release \
           --self-contained -r linux-x64 \
@@ -148,8 +156,8 @@ stages:
 
     - script: |
         dotnet ef migrations bundle \
-          --project src/Modules/Notifications/Notifications.Infrastructure \
-          --startup-project src/Api/SpendBear.Api \
+          --project backend/src/Modules/Notifications/Notifications.Infrastructure \
+          --startup-project backend/src/Api/SpendBear.Api \
           --context NotificationsDbContext \
           --no-build --configuration Release \
           --self-contained -r linux-x64 \
@@ -159,8 +167,8 @@ stages:
 
     - script: |
         dotnet ef migrations bundle \
-          --project src/Modules/Analytics/Analytics.Infrastructure \
-          --startup-project src/Api/SpendBear.Api \
+          --project backend/src/Modules/Analytics/Analytics.Infrastructure \
+          --startup-project backend/src/Api/SpendBear.Api \
           --context AnalyticsDbContext \
           --no-build --configuration Release \
           --self-contained -r linux-x64 \
@@ -170,8 +178,8 @@ stages:
 
     - script: |
         dotnet ef migrations bundle \
-          --project src/Modules/StatementImport/StatementImport.Infrastructure \
-          --startup-project src/Api/SpendBear.Api \
+          --project backend/src/Modules/StatementImport/StatementImport.Infrastructure \
+          --startup-project backend/src/Api/SpendBear.Api \
           --context StatementImportDbContext \
           --no-build --configuration Release \
           --self-contained -r linux-x64 \
@@ -180,7 +188,7 @@ stages:
       displayName: 'Bundle: StatementImport'
 
     - script: |
-        cp src/Shared/SpendBear.Infrastructure.Core/Outbox/outbox-init.sql \
+        cp backend/src/Shared/SpendBear.Infrastructure.Core/Outbox/outbox-init.sql \
           $(Build.ArtifactStagingDirectory)/migrations/outbox-init.sql
       displayName: 'Bundle: copy outbox-init.sql'
 

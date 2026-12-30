@@ -53,7 +53,7 @@ export default function PrivacySection() {
                     <span className="text-accent-yellow">&quot;Approaching Limit&quot;</span>);
                   </div>
                   <div className="flex gap-2">{'}'}</div>
-                  <div className="flex gap-2 opacity-50">// Your finances, simplified logically.</div>
+                  <div className="flex gap-2 opacity-50">{'// Your finances, simplified logically.'}</div>
                 </div>
                 <div className="absolute bottom-6 right-6">
                   <span className="material-symbols-outlined text-6xl text-white/5 rotate-12">terminal</span>

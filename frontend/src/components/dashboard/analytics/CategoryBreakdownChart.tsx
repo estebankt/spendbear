@@ -7,12 +7,13 @@ interface CategoryBreakdownChartProps {
 
 export default function CategoryBreakdownChart({ categories }: CategoryBreakdownChartProps) {
   // Calculate cumulative percentages for the conic gradient
-  let cumulativePercentage = 0;
-  const gradientStops = categories.map((cat) => {
-    const startPercentage = cumulativePercentage;
-    cumulativePercentage += cat.percentage;
-    return `${cat.color} ${startPercentage}% ${cumulativePercentage}%`;
-  }).join(', ');
+  const gradientStops = categories.reduce(
+    (acc, cat) => ({
+      stops: [...acc.stops, `${cat.color} ${acc.cumulative}% ${acc.cumulative + cat.percentage}%`],
+      cumulative: acc.cumulative + cat.percentage,
+    }),
+    { stops: [] as string[], cumulative: 0 }
+  ).stops.join(', ');
 
   return (
     <div className="glass-panel rounded-lg p-6 mb-6">

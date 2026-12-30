@@ -4,7 +4,7 @@ export default function MarketingLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-background-light dark:bg-background-dark">
+    <div data-density="editorial" className="min-h-screen">
       {children}
     </div>
   );

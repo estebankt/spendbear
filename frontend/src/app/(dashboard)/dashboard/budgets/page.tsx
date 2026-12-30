@@ -5,6 +5,13 @@ import { useBudgets } from '@/lib/hooks/use-budgets';
 import { useCategories } from '@/lib/hooks/use-categories';
 import { useMonthlyAnalytics } from '@/lib/hooks/use-analytics';
 import { mapBudget } from '@/lib/api/mappers';
+import Button from '@/components/ui/Button';
+import Card from '@/components/ui/Card';
+import Icon from '@/components/ui/Icon';
+import MonthStepper from '@/components/ui/MonthStepper';
+import PageHeader from '@/components/ui/PageHeader';
+import { SkeletonRows } from '@/components/ui/Skeleton';
+import StateMessage from '@/components/ui/StateMessage';
 import BudgetSummaryCards from '@/components/dashboard/budgets/BudgetSummaryCards';
 import SpendingTrendChart from '@/components/dashboard/budgets/SpendingTrendChart';
 import CategoryBudgetList from '@/components/dashboard/budgets/CategoryBudgetList';
@@ -60,51 +67,26 @@ export default function BudgetsPage() {
     : [];
 
   return (
-    <div className="max-w-7xl">
-      {/* Page Header */}
-      <div className="mb-8 flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-text-main mb-2">Budgets</h1>
-          <p className="text-text-muted">Manage your monthly budgets and spending</p>
-        </div>
-        <div className="flex items-center gap-4">
-          {/* Month Selector */}
-          <div className="flex items-center gap-2 bg-surface-dark-highlight rounded-lg px-4 py-2">
-            <button onClick={handlePrevMonth} className="text-text-muted hover:text-text-main transition-colors">
-              <span className="material-symbols-outlined">chevron_left</span>
-            </button>
-            <span className="text-sm font-medium text-text-main min-w-[120px] text-center">
-              {currentMonthLabel}
-            </span>
-            <button onClick={handleNextMonth} className="text-text-muted hover:text-text-main transition-colors">
-              <span className="material-symbols-outlined">chevron_right</span>
-            </button>
-          </div>
-
-          {/* Add Budget Button */}
-          <button
-            onClick={() => { setEditingBudget(null); setFormOpen(true); }}
-            className="px-4 py-2 bg-primary text-white rounded-lg font-medium hover:bg-primary/90 transition-colors flex items-center gap-2"
-          >
-            <span className="material-symbols-outlined text-xl">add</span>
-            Add Budget
-          </button>
-        </div>
-      </div>
+    <div className="mx-auto max-w-7xl">
+      <PageHeader title="Budgets">
+        <MonthStepper label={currentMonthLabel} onPrev={handlePrevMonth} onNext={handleNextMonth} />
+        <Button size="sm" onClick={() => { setEditingBudget(null); setFormOpen(true); }}>
+          <Icon name="add" />
+          Add budget
+        </Button>
+      </PageHeader>
 
       {/* Loading/Error */}
       {isLoading && (
-        <div className="glass-panel rounded-lg p-12 text-center">
-          <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-sm text-text-muted">Loading budgets...</p>
-        </div>
+        <Card>
+          <SkeletonRows rows={6} label="Loading budgets" />
+        </Card>
       )}
 
       {isError && (
-        <div className="glass-panel rounded-lg p-12 text-center">
-          <span className="material-symbols-outlined text-4xl text-primary mb-4 block">error</span>
-          <p className="text-sm text-text-muted">Failed to load budgets</p>
-        </div>
+        <Card>
+          <StateMessage kind="error" title="Budgets could not be loaded" description="Reload the page to try again." />
+        </Card>
       )}
 
       {!isLoading && !isError && (

@@ -3,6 +3,9 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNotifications, useMarkNotificationRead } from '@/lib/hooks/use-notifications';
 import { cn, formatDate } from '@/lib/utils';
+import Icon from '@/components/ui/Icon';
+import { SkeletonRows } from '@/components/ui/Skeleton';
+import StateMessage from '@/components/ui/StateMessage';
 
 export default function NotificationDropdown() {
   const [isOpen, setIsOpen] = useState(false);
@@ -39,92 +42,75 @@ export default function NotificationDropdown() {
   };
 
   return (
-    <div className="relative" ref={dropdownRef}>
-      <button 
+    // On phones the panel spans the page header instead of hanging off the button
+    <div className="sm:relative" ref={dropdownRef}>
+      <button
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 px-4 py-2 rounded-lg bg-surface-dark-highlight text-text-main hover:bg-surface-dark transition-colors relative"
+        aria-expanded={isOpen}
+        aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+        className="relative flex h-9 w-9 items-center justify-center rounded-control border border-control text-ink transition-colors hover:bg-sunken"
       >
-        <span className="material-symbols-outlined text-[20px]">notifications</span>
+        <Icon name="notifications" />
         {unreadCount > 0 && (
-          <span className="absolute top-1 right-2 w-2 h-2 bg-primary rounded-full border border-surface-dark-highlight" />
+          <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full border border-surface bg-accent" />
         )}
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 bg-surface-dark border border-white/10 rounded-xl shadow-2xl z-50 overflow-hidden">
-          <div className="p-4 border-b border-white/10 flex items-center justify-between">
-            <h3 className="font-semibold text-text-main">Notifications</h3>
-            {unreadCount > 0 && (
-              <span className="text-xs bg-primary/20 text-primary px-2 py-0.5 rounded-full font-medium">
-                {unreadCount} new
-              </span>
-            )}
+        <div className="absolute inset-x-0 top-full z-40 mt-1 overflow-hidden sm:left-auto sm:w-80 rounded-card border border-control bg-surface">
+          <div className="flex items-baseline justify-between border-b px-card py-3">
+            <h2 className="text-sm font-semibold text-ink">Notifications</h2>
+            {unreadCount > 0 && <span className="text-xs text-muted">{unreadCount} unread</span>}
           </div>
 
-          <div className="max-h-[400px] overflow-y-auto">
+          <div className="max-h-96 overflow-y-auto">
             {isLoading ? (
-              <div className="p-8 text-center text-text-muted text-sm italic">
-                Loading notifications...
-              </div>
+              <SkeletonRows rows={3} label="Loading notifications" />
             ) : notifications.length === 0 ? (
-              <div className="p-8 text-center text-text-muted text-sm italic">
-                No notifications yet
-              </div>
+              <StateMessage kind="empty" title="No notifications" description="Budget warnings show up here." />
             ) : (
-              <div className="divide-y divide-white/5">
-                {notifications.map((notification) => (
-                  <div 
-                    key={notification.id}
-                    className={cn(
-                      "p-4 hover:bg-white/5 transition-colors cursor-pointer group border-b border-white/5 last:border-0",
-                      notification.status === 0 ? "bg-primary/5" : ""
-                    )}
-                    onClick={() => notification.status === 0 && markReadMutation.mutate(notification.id)}
-                  >
-                    <div className="flex gap-3">
-                      <div className={cn(
-                        "mt-1 w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0",
-                        notification.type === 1 ? "bg-red-500/10 text-red-500" : "bg-amber-500/10 text-amber-500"
-                      )}>
-                        <span className="material-symbols-outlined text-[18px]">
-                          {notification.type === 1 ? "error" : "warning"}
-                        </span>
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex justify-between items-start gap-2 mb-1">
-                          <p className={cn(
-                            "text-sm font-medium truncate",
-                            notification.status === 0 ? "text-text-main" : "text-text-muted"
-                          )}>
-                            {notification.title}
-                          </p>
-                          {notification.status === 0 && (
-                            <button 
+              <ul className="divide-y">
+                {notifications.map((notification) => {
+                  const unread = notification.status === 0;
+                  const isBudgetWarning = notification.type === 0;
+                  const isBudgetExceeded = notification.type === 1;
+                  return (
+                    <li
+                      key={notification.id}
+                      className="flex gap-2.5 px-card py-3 transition-colors hover:bg-sunken"
+                      onClick={() => unread && markReadMutation.mutate(notification.id)}
+                    >
+                      <Icon
+                        name={isBudgetExceeded ? 'error' : isBudgetWarning ? 'warning' : 'notifications'}
+                        className={cn(
+                          'mt-px',
+                          isBudgetExceeded ? 'text-negative' : isBudgetWarning ? 'text-warning' : 'text-muted'
+                        )}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className={cn('text-[13px]', unread ? 'font-medium text-ink' : 'text-muted')}>
+                          {notification.title}
+                        </p>
+                        <p className="line-clamp-2 text-xs text-muted">{notification.message}</p>
+                        <p className="mt-1 flex justify-between text-xs text-muted">
+                          {formatDate(notification.createdAt)}
+                          {unread && (
+                            <button
+                              type="button"
                               onClick={(e) => handleMarkRead(notification.id, e)}
-                              className="opacity-0 group-hover:opacity-100 text-[10px] text-primary hover:underline transition-opacity whitespace-nowrap"
+                              className="font-medium text-accent hover:underline"
                             >
                               Mark as read
                             </button>
                           )}
-                        </div>
-                        <p className="text-xs text-text-muted line-clamp-2 mb-2">
-                          {notification.message}
-                        </p>
-                        <p className="text-[10px] text-text-muted/60">
-                          {formatDate(notification.createdAt)}
                         </p>
                       </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
-          </div>
-          
-          <div className="p-3 border-t border-white/10 bg-surface-dark-highlight/50 text-center">
-            <button className="text-xs text-text-muted hover:text-text-main transition-colors">
-              View all notifications
-            </button>
           </div>
         </div>
       )}

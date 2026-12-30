@@ -1,10 +1,17 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { TransactionType } from '@/lib/types';
 import { useTransactions } from '@/lib/hooks/use-transactions';
 import { useCategories } from '@/lib/hooks/use-categories';
 import { mapTransaction } from '@/lib/api/mappers';
+import Button from '@/components/ui/Button';
+import Card from '@/components/ui/Card';
+import Icon from '@/components/ui/Icon';
+import PageHeader from '@/components/ui/PageHeader';
+import { SkeletonRows } from '@/components/ui/Skeleton';
+import StateMessage from '@/components/ui/StateMessage';
 import TransactionSummaryCards from '@/components/dashboard/transactions/TransactionSummaryCards';
 import TransactionFilters from '@/components/dashboard/transactions/TransactionFilters';
 import TransactionList from '@/components/dashboard/transactions/TransactionList';
@@ -19,8 +26,9 @@ export default function TransactionsPage() {
   const [selectedType, setSelectedType] = useState<TransactionType | 'all'>('all');
   const [pageNumber, setPageNumber] = useState(1);
 
-  // Form dialog state
-  const [formOpen, setFormOpen] = useState(false);
+  // Form dialog state. The dashboard's "Add transaction" button links here with ?new=1
+  const searchParams = useSearchParams();
+  const [formOpen, setFormOpen] = useState(searchParams.get('new') === '1');
   const [editingTransaction, setEditingTransaction] = useState<ApiTransaction | null>(null);
   const [importOpen, setImportOpen] = useState(false);
 
@@ -70,39 +78,26 @@ export default function TransactionsPage() {
   const totalPages = transactionsData?.totalPages ?? 1;
 
   return (
-    <div className="max-w-7xl">
-      {/* Page Header */}
-      <div className="mb-8 flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-text-main mb-2">Transactions</h1>
-          <p className="text-text-muted">
-            Track and manage all your income and expenses
-          </p>
-        </div>
-        <div className="flex gap-3">
-          <button
-            onClick={() => setImportOpen(true)}
-            className="px-4 py-2 bg-surface-dark-highlight text-text-main rounded-lg font-medium hover:bg-surface-dark transition-colors flex items-center gap-2"
-          >
-            <span className="material-symbols-outlined text-xl">upload</span>
-            Import
-          </button>
-          <button
-            onClick={() => { setEditingTransaction(null); setFormOpen(true); }}
-            className="px-4 py-2 bg-primary text-white rounded-lg font-medium hover:bg-primary/90 transition-colors flex items-center gap-2"
-          >
-            <span className="material-symbols-outlined text-xl">add</span>
-            Add New
-          </button>
-        </div>
-      </div>
+    <div className="mx-auto max-w-7xl">
+      <PageHeader title="Transactions">
+        <Button variant="secondary" size="sm" onClick={() => setImportOpen(true)}>
+          <Icon name="upload" />
+          Import PDF
+        </Button>
+        <Button size="sm" onClick={() => { setEditingTransaction(null); setFormOpen(true); }}>
+          <Icon name="add" />
+          Add transaction
+        </Button>
+      </PageHeader>
 
-      {/* Summary Cards */}
-      <TransactionSummaryCards
-        totalIncome={summary.totalIncome}
-        totalExpenses={summary.totalExpenses}
-        netBalance={summary.netBalance}
-      />
+      {!isError && (
+        <TransactionSummaryCards
+          totalIncome={summary.totalIncome}
+          totalExpenses={summary.totalExpenses}
+          netBalance={summary.netBalance}
+          loading={isLoading}
+        />
+      )}
 
       {/* Filters */}
       <TransactionFilters
@@ -116,17 +111,15 @@ export default function TransactionsPage() {
 
       {/* Loading/Error States */}
       {isLoading && (
-        <div className="glass-panel rounded-lg p-12 text-center">
-          <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-sm text-text-muted">Loading transactions...</p>
-        </div>
+        <Card>
+          <SkeletonRows rows={10} label="Loading transactions" />
+        </Card>
       )}
 
       {isError && (
-        <div className="glass-panel rounded-lg p-12 text-center">
-          <span className="material-symbols-outlined text-4xl text-primary mb-4 block">error</span>
-          <p className="text-sm text-text-muted">Failed to load transactions</p>
-        </div>
+        <Card>
+          <StateMessage kind="error" title="Transactions could not be loaded" description="Reload the page to try again." />
+        </Card>
       )}
 
       {/* Transactions List */}

@@ -10,6 +10,12 @@ import {
   useConfirmImport,
   useCancelImport,
 } from '@/lib/hooks/use-statement-import';
+import Button from '@/components/ui/Button';
+import Dialog from '@/components/ui/Dialog';
+import Icon from '@/components/ui/Icon';
+import { SkeletonRows } from '@/components/ui/Skeleton';
+import StateMessage from '@/components/ui/StateMessage';
+import { cn, formatCurrency } from '@/lib/utils';
 import type { ApiParsedTransaction, ApiStatementUpload } from '@/lib/api/types';
 
 interface StatementImportDialogProps {
@@ -153,233 +159,145 @@ export default function StatementImportDialog({
 
   if (!open) return null;
 
+  const titles: Record<Step, string> = {
+    upload: 'Import a statement',
+    processing: 'Reading your statement',
+    review: 'Review transactions',
+    complete: 'Import complete',
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-        onClick={() => !isPending && handleClose()}
-      />
-
-      {/* Dialog */}
-      <div className="relative glass-panel rounded-xl p-6 w-full max-w-2xl mx-4 shadow-2xl max-h-[90vh] overflow-hidden flex flex-col">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-xl font-bold text-text-main">
-            {step === 'upload' && 'Import Bank Statement'}
-            {step === 'processing' && 'Processing Statement'}
-            {step === 'review' && 'Review Transactions'}
-            {step === 'complete' && 'Import Complete'}
-          </h2>
-          <button
-            onClick={() => !isPending && handleClose()}
-            className="p-1 hover:bg-surface-dark-highlight rounded transition-colors"
-            disabled={isPending}
-          >
-            <span className="material-symbols-outlined text-text-muted">close</span>
-          </button>
-        </div>
-
-        {/* Content */}
-        <div className="flex-1 overflow-auto">
-          {/* Upload Step */}
-          {step === 'upload' && (
+    <Dialog title={titles[step]} onClose={handleClose} busy={isPending} wide>
+      {/* Content */}
+      <div className="min-h-0 flex-1 overflow-auto">
+        {/* Upload Step */}
+        {step === 'upload' && (
+          <div className="p-card">
             <div
               {...getRootProps()}
-              className={`border-2 border-dashed rounded-lg p-12 text-center cursor-pointer transition-colors ${
-                isDragActive
-                  ? 'border-primary bg-primary/10'
-                  : 'border-surface-dark-highlight hover:border-primary/50'
-              } ${uploadMutation.isPending ? 'opacity-50 cursor-not-allowed' : ''}`}
+              className={cn(
+                'cursor-pointer rounded-card border border-dashed border-control px-card py-12 text-center transition-colors hover:bg-sunken',
+                isDragActive && 'border-accent bg-sunken'
+              )}
             >
               <input {...getInputProps()} />
-              <span className="material-symbols-outlined text-5xl text-text-muted mb-4 block">
-                upload_file
-              </span>
-              {uploadMutation.isPending ? (
-                <p className="text-text-muted">Uploading...</p>
-              ) : isDragActive ? (
-                <p className="text-primary">Drop your PDF here</p>
-              ) : (
-                <>
-                  <p className="text-text-main mb-2">
-                    Drag & drop your bank statement PDF here
-                  </p>
-                  <p className="text-sm text-text-muted">
-                    or click to select a file
-                  </p>
-                </>
-              )}
-            </div>
-          )}
-
-          {/* Processing Step */}
-          {step === 'processing' && (
-            <div className="text-center py-12">
-              <div className="w-12 h-12 border-3 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-6" />
-              <p className="text-text-main text-lg mb-2">Analyzing your statement...</p>
-              <p className="text-sm text-text-muted">
-                Our AI is extracting and categorizing your transactions
+              <Icon name="upload_file" size={24} className="mb-2 text-muted" />
+              <p className="text-sm font-medium text-ink">
+                {isDragActive ? 'Drop the PDF here' : 'Drop a PDF bank statement here, or click to choose one'}
+              </p>
+              <p className="mt-1 text-xs text-muted">
+                The statement text is sent to OpenAI to pick out the transactions.
               </p>
             </div>
-          )}
+          </div>
+        )}
 
-          {/* Review Step */}
-          {step === 'review' && uploadData && (
-            <>
-              {uploadData.status === 'Failed' ? (
-                <div className="text-center py-8">
-                  <span className="material-symbols-outlined text-5xl text-primary mb-4 block">
-                    error
-                  </span>
-                  <p className="text-text-main mb-2">Failed to process statement</p>
-                  <p className="text-sm text-text-muted">
-                    {uploadData.errorMessage || 'An unknown error occurred'}
-                  </p>
-                </div>
-              ) : (
-                <>
-                  <div className="mb-4">
-                    <p className="text-sm text-text-muted">
-                      Found {uploadData.parsedTransactions.length} transactions in{' '}
-                      <span className="text-text-main">{uploadData.originalFileName}</span>
-                    </p>
-                    {uploadData.statementMonth && uploadData.statementYear && (
-                      <p className="text-xs text-text-muted mt-1">
-                        Statement period: {uploadData.statementMonth}/{uploadData.statementYear}
-                      </p>
-                    )}
-                  </div>
+        {/* Processing Step */}
+        {step === 'processing' && (
+          <>
+            <p className="px-card pt-card text-sm text-muted">
+              Picking out transactions and suggesting a category for each.
+            </p>
+            <SkeletonRows rows={5} label="Reading your statement" />
+          </>
+        )}
 
-                  {/* Transactions Table */}
-                  <div className="border border-surface-dark-highlight rounded-lg overflow-hidden">
-                    <table className="w-full">
-                      <thead className="bg-surface-dark-highlight">
-                        <tr>
-                          <th className="px-4 py-3 text-left text-xs font-medium text-text-muted uppercase tracking-wider">
-                            Date
-                          </th>
-                          <th className="px-4 py-3 text-left text-xs font-medium text-text-muted uppercase tracking-wider">
-                            Description
-                          </th>
-                          <th className="px-4 py-3 text-right text-xs font-medium text-text-muted uppercase tracking-wider">
-                            Amount
-                          </th>
-                          <th className="px-4 py-3 text-left text-xs font-medium text-text-muted uppercase tracking-wider">
-                            Category
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-surface-dark-highlight">
-                        {uploadData.parsedTransactions.map((transaction) => (
-                          <tr key={transaction.id} className="hover:bg-surface-dark/30">
-                            <td className="px-4 py-3 text-sm text-text-muted whitespace-nowrap">
-                              {new Date(transaction.date).toLocaleDateString()}
-                            </td>
-                            <td className="px-4 py-3 text-sm text-text-main max-w-[200px] truncate">
-                              {transaction.description}
-                            </td>
-                            <td
-                              className={`px-4 py-3 text-sm text-right whitespace-nowrap ${
-                                transaction.amount < 0 ? 'text-primary' : 'text-accent-green'
-                              }`}
-                            >
-                              {transaction.amount < 0 ? '-' : '+'}$
-                              {Math.abs(transaction.amount).toFixed(2)}
-                            </td>
-                            <td className="px-4 py-3">
-                              <select
-                                value={getCategoryForTransaction(transaction)}
-                                onChange={(e) =>
-                                  handleCategoryChange(transaction.id, e.target.value)
-                                }
-                                className="w-full bg-surface-dark-highlight rounded px-2 py-1 text-sm text-text-main focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
-                              >
-                                {categories.map((cat) => (
-                                  <option key={cat.id} value={cat.id}>
-                                    {cat.name}
-                                  </option>
-                                ))}
-                              </select>
-                            </td>
-                          </tr>
+        {/* Review Step */}
+        {step === 'review' && uploadData && (
+          <>
+            {uploadData.status === 'Failed' ? (
+              <StateMessage
+                kind="error"
+                title="The statement could not be read"
+                description={uploadData.errorMessage || 'An unknown error occurred'}
+              />
+            ) : (
+              <>
+                <p className="break-words px-card py-3 text-sm text-muted">
+                  Found {uploadData.parsedTransactions.length} transactions in{' '}
+                  <span className="text-ink">{uploadData.originalFileName}</span>
+                  {uploadData.statementMonth && uploadData.statementYear && (
+                    <> for {uploadData.statementMonth}/{uploadData.statementYear}</>
+                  )}
+                  . Nothing joins your ledger until you import.
+                </p>
+
+                <ul className="divide-y border-t text-[13px]">
+                  {uploadData.parsedTransactions.map((transaction) => (
+                    <li
+                      key={transaction.id}
+                      className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 px-card py-2 sm:grid-cols-[5.5rem_1fr_6rem_12rem]"
+                    >
+                      <span className="order-3 text-muted sm:order-none">
+                        {new Date(transaction.date).toLocaleDateString()}
+                      </span>
+                      <span className="truncate font-medium text-ink">{transaction.description}</span>
+                      <span className="text-right font-medium text-ink">
+                        {formatCurrency(transaction.amount)}
+                      </span>
+                      <select
+                        aria-label={`Category for ${transaction.description}`}
+                        value={getCategoryForTransaction(transaction)}
+                        onChange={(e) => handleCategoryChange(transaction.id, e.target.value)}
+                        className="field order-4 max-w-48 sm:order-none"
+                      >
+                        {categories.map((cat) => (
+                          <option key={cat.id} value={cat.id}>
+                            {cat.name}
+                          </option>
                         ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </>
-              )}
-            </>
-          )}
+                      </select>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </>
+        )}
 
-          {/* Complete Step */}
-          {step === 'complete' && (
-            <div className="text-center py-12">
-              <span className="material-symbols-outlined text-5xl text-accent-green mb-4 block">
-                check_circle
-              </span>
-              <p className="text-text-main text-lg mb-2">
-                Successfully imported {importedCount} transactions
-              </p>
-              <p className="text-sm text-text-muted">
-                Your transactions have been added and categorized
-              </p>
-            </div>
-          )}
-        </div>
-
-        {/* Footer Actions */}
-        <div className="flex gap-3 pt-4 mt-4 border-t border-surface-dark-highlight">
-          {step === 'upload' && (
-            <button
-              onClick={handleClose}
-              className="flex-1 px-4 py-2 bg-surface-dark-highlight text-text-main rounded-lg font-medium hover:bg-surface-dark transition-colors"
-            >
-              Cancel
-            </button>
-          )}
-
-          {step === 'processing' && (
-            <button
-              onClick={handleCancel}
-              disabled={cancelMutation.isPending}
-              className="flex-1 px-4 py-2 bg-surface-dark-highlight text-text-main rounded-lg font-medium hover:bg-surface-dark transition-colors disabled:opacity-50"
-            >
-              {cancelMutation.isPending ? 'Cancelling...' : 'Cancel'}
-            </button>
-          )}
-
-          {step === 'review' && uploadData?.status !== 'Failed' && (
-            <>
-              <button
-                onClick={handleCancel}
-                disabled={isPending}
-                className="flex-1 px-4 py-2 bg-surface-dark-highlight text-text-main rounded-lg font-medium hover:bg-surface-dark transition-colors disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleConfirm}
-                disabled={isPending}
-                className="flex-1 px-4 py-2 bg-primary text-white rounded-lg font-medium hover:bg-primary/90 transition-colors disabled:opacity-50"
-              >
-                {confirmMutation.isPending
-                  ? 'Importing...'
-                  : `Import ${uploadData?.parsedTransactions.length || 0} Transactions`}
-              </button>
-            </>
-          )}
-
-          {(step === 'complete' || uploadData?.status === 'Failed') && (
-            <button
-              onClick={handleClose}
-              className="flex-1 px-4 py-2 bg-primary text-white rounded-lg font-medium hover:bg-primary/90 transition-colors"
-            >
-              Done
-            </button>
-          )}
-        </div>
+        {/* Complete Step */}
+        {step === 'complete' && (
+          <StateMessage
+            kind="empty"
+            title={`${importedCount} transactions imported`}
+            description="They are in your ledger now."
+          />
+        )}
       </div>
-    </div>
+
+      {/* Footer Actions */}
+      <div className="flex justify-end gap-2 border-t px-card py-3">
+        {step === 'upload' && (
+          <Button variant="secondary" size="sm" onClick={handleClose}>
+            Cancel
+          </Button>
+        )}
+
+        {step === 'processing' && (
+          <Button variant="secondary" size="sm" onClick={handleCancel} disabled={cancelMutation.isPending}>
+            {cancelMutation.isPending ? 'Cancelling...' : 'Cancel'}
+          </Button>
+        )}
+
+        {step === 'review' && uploadData?.status !== 'Failed' && (
+          <>
+            <Button variant="secondary" size="sm" onClick={handleCancel} disabled={isPending}>
+              Cancel
+            </Button>
+            <Button size="sm" onClick={handleConfirm} disabled={isPending}>
+              {confirmMutation.isPending
+                ? 'Importing...'
+                : `Import ${uploadData?.parsedTransactions.length || 0} transactions`}
+            </Button>
+          </>
+        )}
+
+        {(step === 'complete' || uploadData?.status === 'Failed') && (
+          <Button size="sm" onClick={handleClose}>
+            Done
+          </Button>
+        )}
+      </div>
+    </Dialog>
   );
 }

@@ -6,6 +6,9 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { createTransactionSchema, type CreateTransactionInput } from '@/lib/api/schemas';
 import { useCreateTransaction, useUpdateTransaction } from '@/lib/hooks/use-transactions';
 import { useCategories } from '@/lib/hooks/use-categories';
+import Button from '@/components/ui/Button';
+import Dialog from '@/components/ui/Dialog';
+import Field from '@/components/ui/Field';
 import type { ApiTransaction } from '@/lib/api/types';
 
 const EMPTY_DEFAULTS: CreateTransactionInput = {
@@ -96,83 +99,41 @@ export default function TransactionFormDialog({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-        onClick={() => onOpenChange(false)}
-      />
-
-      {/* Dialog */}
-      <div className="relative glass-panel rounded-xl p-6 w-full max-w-md mx-4 shadow-2xl">
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-xl font-bold text-text-main">
-            {isEditing ? 'Edit Transaction' : 'New Transaction'}
-          </h2>
-          <button
-            onClick={() => onOpenChange(false)}
-            className="p-1 hover:bg-surface-dark-highlight rounded transition-colors"
-          >
-            <span className="material-symbols-outlined text-text-muted">close</span>
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          {/* Type Toggle */}
-          <div>
-            <label className="text-xs font-medium text-text-muted mb-1 block">Type</label>
-            <div className="flex gap-2">
-              <label className="flex-1">
-                <input type="radio" value="Expense" {...register('type')} className="sr-only peer" />
-                <div className="px-4 py-2 rounded-lg text-sm font-medium text-center cursor-pointer transition-colors bg-surface-dark-highlight text-text-muted peer-checked:bg-primary peer-checked:text-white">
-                  Expense
-                </div>
-              </label>
-              <label className="flex-1">
-                <input type="radio" value="Income" {...register('type')} className="sr-only peer" />
-                <div className="px-4 py-2 rounded-lg text-sm font-medium text-center cursor-pointer transition-colors bg-surface-dark-highlight text-text-muted peer-checked:bg-accent-green peer-checked:text-white">
-                  Income
-                </div>
-              </label>
+    <Dialog title={isEditing ? 'Edit transaction' : 'New transaction'} onClose={() => onOpenChange(false)}>
+      <form onSubmit={handleSubmit(onSubmit)} className="flex min-h-0 flex-col">
+        <div className="space-y-3 overflow-y-auto p-card">
+          <fieldset>
+            <legend className="mb-1 text-xs font-medium text-ink">Type</legend>
+            <div className="grid h-9 grid-cols-2 divide-x overflow-hidden rounded-control border border-control text-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent">
+              {(['Expense', 'Income'] as const).map((type) => (
+                <label
+                  key={type}
+                  className="flex cursor-pointer items-center justify-center text-muted transition-colors has-checked:bg-accent has-checked:font-medium has-checked:text-on-accent"
+                >
+                  <input type="radio" value={type} {...register('type')} className="sr-only" />
+                  {type}
+                </label>
+              ))}
             </div>
-          </div>
+          </fieldset>
 
-          {/* Amount */}
-          <div>
-            <label className="text-xs font-medium text-text-muted mb-1 block">Amount</label>
+          <Field label="Amount" error={errors.amount?.message}>
             <input
               type="number"
               step="0.01"
+              inputMode="decimal"
               {...register('amount', { valueAsNumber: true })}
-              className="w-full bg-surface-dark-highlight rounded-lg px-4 py-2 text-text-main focus:outline-none focus:ring-1 focus:ring-primary"
+              className="field"
               placeholder="0.00"
             />
-            {errors.amount && (
-              <p className="text-xs text-primary mt-1">{errors.amount.message}</p>
-            )}
-          </div>
+          </Field>
 
-          {/* Description */}
-          <div>
-            <label className="text-xs font-medium text-text-muted mb-1 block">Description</label>
-            <input
-              type="text"
-              {...register('description')}
-              className="w-full bg-surface-dark-highlight rounded-lg px-4 py-2 text-text-main focus:outline-none focus:ring-1 focus:ring-primary"
-              placeholder="What was this for?"
-            />
-            {errors.description && (
-              <p className="text-xs text-primary mt-1">{errors.description.message}</p>
-            )}
-          </div>
+          <Field label="Description" error={errors.description?.message}>
+            <input type="text" {...register('description')} className="field" placeholder="What was this for?" />
+          </Field>
 
-          {/* Category */}
-          <div>
-            <label className="text-xs font-medium text-text-muted mb-1 block">Category</label>
-            <select
-              {...register('categoryId')}
-              className="w-full bg-surface-dark-highlight rounded-lg px-4 py-2 text-text-main focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
-            >
+          <Field label="Category" error={errors.categoryId?.message}>
+            <select {...register('categoryId')} className="field">
               <option value="">Select a category</option>
               {categories.map((cat) => (
                 <option key={cat.id} value={cat.id}>
@@ -180,43 +141,22 @@ export default function TransactionFormDialog({
                 </option>
               ))}
             </select>
-            {errors.categoryId && (
-              <p className="text-xs text-primary mt-1">{errors.categoryId.message}</p>
-            )}
-          </div>
+          </Field>
 
-          {/* Date */}
-          <div>
-            <label className="text-xs font-medium text-text-muted mb-1 block">Date</label>
-            <input
-              type="datetime-local"
-              {...register('date')}
-              className="w-full bg-surface-dark-highlight rounded-lg px-4 py-2 text-text-main focus:outline-none focus:ring-1 focus:ring-primary"
-            />
-            {errors.date && (
-              <p className="text-xs text-primary mt-1">{errors.date.message}</p>
-            )}
-          </div>
+          <Field label="Date" error={errors.date?.message}>
+            <input type="datetime-local" {...register('date')} className="field" />
+          </Field>
+        </div>
 
-          {/* Actions */}
-          <div className="flex gap-3 pt-2">
-            <button
-              type="button"
-              onClick={() => onOpenChange(false)}
-              className="flex-1 px-4 py-2 bg-surface-dark-highlight text-text-main rounded-lg font-medium hover:bg-surface-dark transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isPending}
-              className="flex-1 px-4 py-2 bg-primary text-white rounded-lg font-medium hover:bg-primary/90 transition-colors disabled:opacity-50"
-            >
-              {isPending ? 'Saving...' : isEditing ? 'Update' : 'Create'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div className="flex justify-end gap-2 border-t px-card py-3">
+          <Button variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button type="submit" size="sm" disabled={isPending}>
+            {isPending ? 'Saving...' : isEditing ? 'Save changes' : 'Add transaction'}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }

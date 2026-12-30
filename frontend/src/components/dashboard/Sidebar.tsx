@@ -2,6 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
+import Icon from '@/components/ui/Icon';
 import Logo from '@/components/ui/Logo';
 import { NAV_ITEMS } from '@/lib/constants';
 import { cn } from '@/lib/utils';
@@ -14,68 +15,57 @@ interface SidebarProps {
   };
 }
 
+const LOGOUT = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-muted transition-colors hover:bg-sunken hover:text-ink';
+
+/** Full sidebar from 768px. Below that, a slim top bar; navigation moves to MobileNav. */
 export default function Sidebar({ user }: SidebarProps) {
   const pathname = usePathname();
 
   return (
-    <aside className="glass-sidebar w-72 h-full flex-shrink-0 hidden md:flex flex-col">
-      {/* Logo */}
-      <div className="p-6 border-b border-white/10">
-        <Logo variant="sidebar" />
-        <p className="text-text-muted text-xs mt-1 ml-12">Finance Tracker</p>
+    <aside className="flex shrink-0 items-center justify-between border-b bg-surface px-gutter py-2 md:w-52 md:flex-col md:items-stretch md:justify-start md:border-b-0 md:border-r md:p-0">
+      <div className="md:px-4 md:py-4">
+        <Logo />
       </div>
 
-      {/* Navigation */}
-      <nav className="flex-1 p-4 space-y-2">
+      <nav aria-label="Main" className="hidden flex-1 space-y-0.5 px-2 md:block">
         {NAV_ITEMS.map((item) => {
           const isActive = pathname === item.href;
           return (
             <Link
               key={item.href}
               href={item.href}
+              aria-current={isActive ? 'page' : undefined}
               className={cn(
-                'flex items-center gap-3 px-4 py-3 rounded-lg transition-colors',
+                'flex h-9 items-center gap-2.5 rounded-control px-2 text-sm transition-colors',
                 isActive
-                  ? 'nav-item-active'
-                  : 'text-text-muted hover:bg-surface-dark-highlight hover:text-text-main'
+                  ? 'bg-sunken font-medium text-ink'
+                  : 'text-muted hover:bg-sunken hover:text-ink'
               )}
             >
-              <span className="material-symbols-outlined text-[20px]">
-                {item.icon}
-              </span>
-              <span className="text-sm font-medium">{item.label}</span>
+              <Icon name={item.icon} className={isActive ? 'text-accent' : undefined} />
+              {item.label}
             </Link>
           );
         })}
       </nav>
 
-      {/* User Profile */}
-      <div className="p-4 border-t border-white/10">
-        <div className="flex items-center gap-3 p-3 rounded-lg bg-surface-dark-highlight">
-          {user.picture ? (
-            <img
-              src={user.picture}
-              alt={user.name || 'User'}
-              className="w-10 h-10 rounded-full"
-            />
-          ) : (
-            <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-white font-bold">
-              {user.name?.charAt(0) || 'U'}
-            </div>
+      <div className="flex items-center gap-2.5 md:border-t md:p-3">
+        {user.picture ? (
+          <img src={user.picture} alt="" className="h-7 w-7 rounded-full" />
+        ) : (
+          <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-full bg-sunken text-xs font-semibold text-ink">
+            {user.name?.charAt(0) || 'U'}
+          </span>
+        )}
+        <div className="hidden min-w-0 flex-1 md:block">
+          <p className="truncate text-xs font-medium text-ink">{user.name || 'User'}</p>
+          {user.email && user.email !== user.name && (
+            <p className="truncate text-xs text-muted">{user.email}</p>
           )}
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-text-main truncate">
-              {user.name || 'User'}
-            </p>
-            <p className="text-xs text-text-muted">Pro Member</p>
-          </div>
-          <a
-            href="/auth/logout"
-            className="text-text-muted hover:text-text-main transition-colors"
-          >
-            <span className="material-symbols-outlined text-[20px]">logout</span>
-          </a>
         </div>
+        <a href="/auth/logout" aria-label="Log out" title="Log out" className={LOGOUT}>
+          <Icon name="logout" />
+        </a>
       </div>
     </aside>
   );

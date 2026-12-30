@@ -97,10 +97,11 @@ stages:
                   displayName: 'Install Vercel CLI'
 
                 - script: |
-                    DEPLOY_URL=$(vercel deploy \
+                    vercel deploy \
                       --token $(VERCEL_TOKEN) \
                       --yes \
-                      2>/dev/null | tail -1)
+                      2>&1 | tee /tmp/vercel_deploy.txt
+                    DEPLOY_URL=$(grep -oE "https://[a-zA-Z0-9._/-]+" /tmp/vercel_deploy.txt | grep "vercel.app" | tail -1)
                     echo "Staging URL: $DEPLOY_URL"
                     echo "##vso[task.setvariable variable=STAGING_URL]$DEPLOY_URL"
                   workingDirectory: frontend

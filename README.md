@@ -100,7 +100,7 @@ Both pipelines live in Azure DevOps (`spendbear` org, `SpendBear` project). Trig
 | Stage | Trigger | Description |
 |---|---|---|
 | Build & Validate | Every push / PR | Lint, `tsc --noEmit`, `next build` |
-| Deploy Staging | Auto on `main` merge | Vercel CLI preview deployment |
+| Deploy Staging | Auto on `main` merge | Vercel CLI preview deployment, served at `https://spendbear-staging.vercel.app` |
 | Deploy Production | Manual (`deployTarget=production`) | Vercel CLI `--prod` deployment + smoke test |
 
 Production frontend is live at `https://spendbear.vercel.app`.

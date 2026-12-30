@@ -1,4 +1,5 @@
 'use client';
+import Icon from '@/components/ui/Icon';
 import { useUser } from '@auth0/nextjs-auth0/client';
 
 export default function Profile() {
@@ -6,8 +7,8 @@ export default function Profile() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center gap-2 text-text-muted">
-        <span className="material-symbols-outlined animate-spin">progress_activity</span>
+      <div className="flex items-center gap-2 text-muted">
+        <Icon name="progress_activity" />
         <p className="text-sm">Loading...</p>
       </div>
     );
@@ -18,7 +19,7 @@ export default function Profile() {
   }
 
   return (
-    <div className="flex items-center gap-3 p-3 rounded-lg bg-surface-dark-highlight">
+    <div className="flex items-center gap-3 p-3 rounded-card bg-sunken">
       {user.picture ? (
         <img
           src={user.picture}
@@ -26,15 +27,15 @@ export default function Profile() {
           className="w-10 h-10 rounded-full"
         />
       ) : (
-        <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-white font-bold">
+        <div className="w-10 h-10 rounded-full bg-accent flex items-center justify-center text-on-accent font-semibold">
           {user.name?.charAt(0) || 'U'}
         </div>
       )}
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-text-main truncate">
+        <p className="text-sm font-medium text-ink truncate">
           {user.name || 'User'}
         </p>
-        <p className="text-xs text-text-muted truncate">
+        <p className="text-xs text-muted truncate">
           {user.email || 'No email'}
         </p>
       </div>

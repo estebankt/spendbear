@@ -1,6 +1,7 @@
 import { auth0 } from '@/lib/auth0';
 import { redirect } from 'next/navigation';
 import Sidebar from '@/components/dashboard/Sidebar';
+import MobileNav from '@/components/dashboard/MobileNav';
 import AuthGuard from '@/components/providers/AuthGuard';
 
 export default async function DashboardLayout({
@@ -15,16 +16,14 @@ export default async function DashboardLayout({
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background-dark">
-      {/* Background gradient orbs */}
-      <div className="fixed top-[-20%] left-[-10%] w-[40vw] h-[40vw] bg-monokai-purple/5 rounded-full blur-[100px] pointer-events-none z-0" />
-      <div className="fixed bottom-[-20%] right-[-10%] w-[40vw] h-[40vw] bg-primary/5 rounded-full blur-[100px] pointer-events-none z-0" />
-
+    <div data-density="compact" className="flex h-dvh flex-col overflow-hidden md:flex-row">
       <Sidebar user={session.user} />
 
-      <main className="flex-1 h-full overflow-y-auto relative z-10 p-8">
+      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto px-gutter py-section">
         <AuthGuard>{children}</AuthGuard>
       </main>
+
+      <MobileNav />
     </div>
   );
 }

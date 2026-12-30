@@ -2,11 +2,11 @@ import { Transaction, CategoryBudget, MonthlyAnalytics, TransactionType, BudgetP
 
 // Navigation items for dashboard sidebar
 export const NAV_ITEMS = [
-  { href: '/dashboard', icon: 'dashboard', label: 'Dashboard', color: 'pink' },
-  { href: '/dashboard/transactions', icon: 'receipt_long', label: 'Transactions', color: 'blue' },
-  { href: '/dashboard/budgets', icon: 'savings', label: 'Budget', color: 'yellow' },
-  { href: '/dashboard/analytics', icon: 'bar_chart', label: 'Analytics', color: 'green' },
-  { href: '/dashboard/settings', icon: 'settings', label: 'Settings', color: 'orange' },
+  { href: '/dashboard', icon: 'dashboard', label: 'Dashboard' },
+  { href: '/dashboard/transactions', icon: 'receipt_long', label: 'Transactions' },
+  { href: '/dashboard/budgets', icon: 'savings', label: 'Budgets' },
+  { href: '/dashboard/analytics', icon: 'bar_chart', label: 'Analytics' },
+  { href: '/dashboard/settings', icon: 'settings', label: 'Settings' },
 ];
 
 // Mock data for dashboard KPIs
@@ -34,14 +34,6 @@ export const MOCK_KPIS = {
     progressLabel: 'Annual Yield',
   },
 };
-
-// Mock data for cash flow chart
-export const MOCK_CASH_FLOW = [
-  { week: 'Week 1', income: 2500, expenses: 1200 },
-  { week: 'Week 2', income: 3200, expenses: 1800 },
-  { week: 'Week 3', income: 1800, expenses: 900 },
-  { week: 'Week 4', income: 4200, expenses: 2100 },
-];
 
 // Mock data for recent transactions
 export const MOCK_TRANSACTIONS = [
@@ -74,31 +66,6 @@ export const MOCK_TRANSACTIONS = [
     date: 'Dec 18',
     amount: 2450.00,
     type: 'income' as const,
-  },
-];
-
-// Mock data for linked accounts
-export const MOCK_ACCOUNTS = [
-  {
-    id: '1',
-    name: 'Chase Checking',
-    lastFour: '4582',
-    balance: 5240.50,
-    icon: 'account_balance',
-  },
-  {
-    id: '2',
-    name: 'Ally Savings',
-    lastFour: '9921',
-    balance: 32000.00,
-    icon: 'savings',
-  },
-  {
-    id: '3',
-    name: 'Amex Gold',
-    lastFour: '1002',
-    balance: -450.25,
-    icon: 'credit_card',
   },
 ];
 

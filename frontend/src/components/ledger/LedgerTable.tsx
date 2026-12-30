@@ -1,0 +1,71 @@
+import { Transaction, TransactionType } from '@/lib/types';
+import { cn, formatSigned } from '@/lib/utils';
+import Icon from '@/components/ui/Icon';
+
+// Outer cells use the card padding, so columns line up with card titles
+const CELL = 'px-cell first:pl-card last:pr-card';
+const HEAD = 'h-8 text-xs font-medium text-muted';
+
+interface LedgerTableProps {
+  children: React.ReactNode;
+  /** Adds a column for row actions */
+  actions?: boolean;
+}
+
+/** Shared by the app and the landing page preview. */
+export function LedgerTable({ children, actions = false }: LedgerTableProps) {
+  return (
+    <table className="w-full border-collapse text-[13px]">
+      <thead className="border-b bg-sunken">
+        <tr>
+          <th scope="col" className={cn(CELL, HEAD, 'text-left')}>Transaction</th>
+          <th scope="col" className={cn(CELL, HEAD, 'hidden text-left md:table-cell')}>Category</th>
+          <th scope="col" className={cn(CELL, HEAD, 'hidden text-right md:table-cell')}>Date</th>
+          <th scope="col" className={cn(CELL, HEAD, 'text-right')}>Amount</th>
+          {actions && <th scope="col" className={cn(CELL, HEAD)}><span className="sr-only">Actions</span></th>}
+        </tr>
+      </thead>
+      <tbody className="divide-y">{children}</tbody>
+    </table>
+  );
+}
+
+interface LedgerRowProps {
+  transaction: Transaction;
+  showTime?: boolean;
+  actions?: React.ReactNode;
+}
+
+export function LedgerRow({ transaction, showTime = false, actions }: LedgerRowProps) {
+  const isIncome = transaction.type === TransactionType.Income;
+  const day = { month: 'short', day: '2-digit' } as const;
+  const date = new Date(transaction.date).toLocaleDateString('en-US', day);
+  const dateTime = showTime
+    ? new Date(transaction.date).toLocaleDateString('en-US', { ...day, hour: '2-digit', minute: '2-digit' })
+    : date;
+
+  return (
+    <tr className="h-row transition-colors hover:bg-sunken">
+      <td className={cn(CELL, 'w-full max-w-0 py-1.5')}>
+        <div className="flex items-center gap-2.5">
+          <Icon name={transaction.icon} style={{ color: transaction.iconColor }} />
+          <div className="min-w-0">
+            <p className="truncate font-medium text-ink">{transaction.merchant}</p>
+            {transaction.description && transaction.description !== transaction.merchant && (
+              <p className="truncate text-xs text-muted">{transaction.description}</p>
+            )}
+            <p className="truncate text-xs text-muted md:hidden">
+              {date} · {transaction.category}
+            </p>
+          </div>
+        </div>
+      </td>
+      <td className={cn(CELL, 'hidden whitespace-nowrap text-muted md:table-cell')}>{transaction.category}</td>
+      <td className={cn(CELL, 'hidden whitespace-nowrap text-right text-muted md:table-cell')}>{dateTime}</td>
+      <td className={cn(CELL, 'whitespace-nowrap text-right font-medium', isIncome ? 'text-positive' : 'text-negative')}>
+        {formatSigned(transaction.amount, isIncome)}
+      </td>
+      {actions && <td className="whitespace-nowrap pr-2 text-right">{actions}</td>}
+    </tr>
+  );
+}

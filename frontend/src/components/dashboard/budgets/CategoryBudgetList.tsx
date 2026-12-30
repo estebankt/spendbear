@@ -1,3 +1,5 @@
+import Card from '@/components/ui/Card';
+import StateMessage from '@/components/ui/StateMessage';
 import { CategoryBudget } from '@/lib/types';
 import CategoryBudgetItem from './CategoryBudgetItem';
 
@@ -12,35 +14,26 @@ export default function CategoryBudgetList({ budgets, onEdit }: CategoryBudgetLi
 
   if (budgets.length === 0) {
     return (
-      <div className="glass-panel rounded-lg p-12 text-center">
-        <span className="material-symbols-outlined text-6xl text-text-muted mb-4 block">
-          savings
-        </span>
-        <h3 className="text-lg font-semibold text-text-main mb-2">
-          No budgets set
-        </h3>
-        <p className="text-sm text-text-muted mb-6">
-          Create your first budget to start tracking your spending.
-        </p>
-      </div>
+      <Card>
+        <StateMessage
+          kind="empty"
+          title="No budgets set"
+          description="Add one to set a limit and get a warning before you reach it."
+        />
+      </Card>
     );
   }
 
-  return (
-    <div className="glass-panel rounded-lg overflow-hidden">
-      <div className="p-4 bg-surface-dark-highlight border-b border-border-muted">
-        <h3 className="text-lg font-semibold text-text-main">Category Budgets</h3>
-        <p className="text-sm text-text-muted">
-          {sortedBudgets.filter((b) => b.isOverBudget).length} over budget,{' '}
-          {sortedBudgets.filter((b) => b.isNearLimit && !b.isOverBudget).length} near limit
-        </p>
-      </div>
+  const over = budgets.filter((b) => b.isOverBudget).length;
+  const near = budgets.filter((b) => b.isNearLimit && !b.isOverBudget).length;
 
-      <div className="divide-y divide-border-muted">
+  return (
+    <Card title="All budgets" description={`${over} over, ${near} near limit`}>
+      <div className="divide-y">
         {sortedBudgets.map((budget) => (
           <CategoryBudgetItem key={budget.id} budget={budget} onEdit={onEdit} />
         ))}
       </div>
-    </div>
+    </Card>
   );
 }

@@ -1,11 +1,9 @@
 import { auth0 } from '@/lib/auth0';
 import DashboardHeader from '@/components/dashboard/DashboardHeader';
 import KPICards from '@/components/dashboard/KPICards';
-import CashFlowChart from '@/components/dashboard/CashFlowChart';
 import RecentTransactions from '@/components/dashboard/RecentTransactions';
-import LinkedAccounts from '@/components/dashboard/LinkedAccounts';
+import MonthlyBreakdown from '@/components/dashboard/MonthlyBreakdown';
 import TopBudgets from '@/components/dashboard/TopBudgets';
-import FAB from '@/components/dashboard/FAB';
 
 export default async function DashboardPage() {
   const session = await auth0.getSession();
@@ -15,22 +13,18 @@ export default async function DashboardPage() {
   }
 
   return (
-    <>
+    <div className="mx-auto max-w-7xl">
       <DashboardHeader user={session.user} />
 
       <KPICards />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-        <CashFlowChart />
-        <LinkedAccounts />
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <RecentTransactions />
+      <div className="grid items-start gap-4 lg:grid-cols-3">
+        <div className="grid gap-4 lg:col-span-2">
+          <RecentTransactions />
+          <MonthlyBreakdown />
+        </div>
         <TopBudgets />
       </div>
-
-      <FAB />
-    </>
+    </div>
   );
 }

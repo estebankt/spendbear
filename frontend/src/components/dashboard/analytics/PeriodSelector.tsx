@@ -1,5 +1,8 @@
 'use client';
 
+import MonthStepper from '@/components/ui/MonthStepper';
+import { cn } from '@/lib/utils';
+
 type Period = 'month' | 'quarter' | 'year';
 
 interface PeriodSelectorProps {
@@ -10,6 +13,12 @@ interface PeriodSelectorProps {
   onNext?: () => void;
 }
 
+const PERIODS: { value: Period; label: string }[] = [
+  { value: 'month', label: 'Month' },
+  { value: 'quarter', label: 'Quarter' },
+  { value: 'year', label: 'Year' },
+];
+
 export default function PeriodSelector({
   selectedPeriod,
   onPeriodChange,
@@ -18,53 +27,24 @@ export default function PeriodSelector({
   onNext,
 }: PeriodSelectorProps) {
   return (
-    <div className="flex items-center justify-between mb-6">
-      {/* Period Tabs */}
-      <div className="flex gap-2 bg-surface-dark-highlight rounded-lg p-1">
-        <button
-          onClick={() => onPeriodChange('month')}
-          className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-            selectedPeriod === 'month'
-              ? 'bg-primary text-white'
-              : 'text-text-muted hover:text-text-main'
-          }`}
-        >
-          Month
-        </button>
-        <button
-          onClick={() => onPeriodChange('quarter')}
-          className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-            selectedPeriod === 'quarter'
-              ? 'bg-primary text-white'
-              : 'text-text-muted hover:text-text-main'
-          }`}
-        >
-          Quarter
-        </button>
-        <button
-          onClick={() => onPeriodChange('year')}
-          className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-            selectedPeriod === 'year'
-              ? 'bg-primary text-white'
-              : 'text-text-muted hover:text-text-main'
-          }`}
-        >
-          Year
-        </button>
+    <>
+      <div role="group" aria-label="Period" className="flex h-9 divide-x overflow-hidden rounded-control border border-control">
+        {PERIODS.map(({ value, label }) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={selectedPeriod === value}
+            onClick={() => onPeriodChange(value)}
+            className={cn(
+              'px-3 text-sm transition-colors -outline-offset-2',
+              selectedPeriod === value ? 'bg-sunken font-medium text-ink' : 'text-muted hover:text-ink'
+            )}
+          >
+            {label}
+          </button>
+        ))}
       </div>
-
-      {/* Period Navigation */}
-      <div className="flex items-center gap-2 bg-surface-dark-highlight rounded-lg px-4 py-2">
-        <button onClick={onPrev} className="text-text-muted hover:text-text-main transition-colors">
-          <span className="material-symbols-outlined">chevron_left</span>
-        </button>
-        <span className="text-sm font-medium text-text-main min-w-[120px] text-center">
-          {currentPeriodLabel}
-        </span>
-        <button onClick={onNext} className="text-text-muted hover:text-text-main transition-colors">
-          <span className="material-symbols-outlined">chevron_right</span>
-        </button>
-      </div>
-    </div>
+      <MonthStepper label={currentPeriodLabel} onPrev={onPrev} onNext={onNext} />
+    </>
   );
 }

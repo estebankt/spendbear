@@ -4,51 +4,51 @@ import { TransactionType, BudgetPeriod } from '@/lib/types';
 
 // Category name → display config lookup
 const CATEGORY_DISPLAY: Record<string, { icon: string; color: string }> = {
-  // Food & Drink (Pink)
-  'Groceries': { icon: 'shopping_cart', color: '#f92472' },
-  'Dining Out': { icon: 'restaurant', color: '#f92472' },
-  'Fast Food': { icon: 'fastfood', color: '#f92472' },
-  'Coffee/Tea': { icon: 'coffee', color: '#f92472' },
-  'Alcohol/Bars': { icon: 'wine_bar', color: '#f92472' },
+  // Food & Drink (clay)
+  'Groceries': { icon: 'shopping_cart', color: '#b0705a' },
+  'Dining Out': { icon: 'restaurant', color: '#b0705a' },
+  'Fast Food': { icon: 'fastfood', color: '#b0705a' },
+  'Coffee/Tea': { icon: 'coffee', color: '#b0705a' },
+  'Alcohol/Bars': { icon: 'wine_bar', color: '#b0705a' },
 
-  // Transportation & Travel (Blue)
-  'Gas/Fuel': { icon: 'local_gas_station', color: '#66d9ef' },
-  'Public Transit': { icon: 'directions_bus', color: '#66d9ef' },
-  'Rideshare/Taxi': { icon: 'local_taxi', color: '#66d9ef' },
-  'Parking': { icon: 'local_parking', color: '#66d9ef' },
-  'Vehicle Maintenance': { icon: 'car_repair', color: '#66d9ef' },
-  'Travel': { icon: 'flight', color: '#66d9ef' },
+  // Transportation & Travel (steel)
+  'Gas/Fuel': { icon: 'local_gas_station', color: '#4f82a0' },
+  'Public Transit': { icon: 'directions_bus', color: '#4f82a0' },
+  'Rideshare/Taxi': { icon: 'local_taxi', color: '#4f82a0' },
+  'Parking': { icon: 'local_parking', color: '#4f82a0' },
+  'Vehicle Maintenance': { icon: 'car_repair', color: '#4f82a0' },
+  'Travel': { icon: 'flight', color: '#4f82a0' },
 
-  // Housing & Utilities (Yellow)
-  'Rent/Mortgage': { icon: 'home', color: '#e6db74' },
-  'Utilities': { icon: 'bolt', color: '#e6db74' },
-  'Internet/Phone': { icon: 'wifi', color: '#e6db74' },
-  'Insurance': { icon: 'security', color: '#e6db74' },
-  'Home Goods': { icon: 'chair', color: '#e6db74' },
-  'Home Office': { icon: 'desk', color: '#e6db74' },
-  'Education': { icon: 'school', color: '#e6db74' },
+  // Housing & Utilities (olive)
+  'Rent/Mortgage': { icon: 'home', color: '#94803f' },
+  'Utilities': { icon: 'bolt', color: '#94803f' },
+  'Internet/Phone': { icon: 'wifi', color: '#94803f' },
+  'Insurance': { icon: 'security', color: '#94803f' },
+  'Home Goods': { icon: 'chair', color: '#94803f' },
+  'Home Office': { icon: 'desk', color: '#94803f' },
+  'Education': { icon: 'school', color: '#94803f' },
 
-  // Lifestyle, Shopping & Entertainment (Purple)
-  'Entertainment': { icon: 'movie', color: '#AE81FF' },
-  'Subscriptions': { icon: 'autorenew', color: '#AE81FF' },
-  'Electronics': { icon: 'devices', color: '#AE81FF' },
-  'Clothing': { icon: 'checkroom', color: '#AE81FF' },
-  'Hobbies': { icon: 'palette', color: '#AE81FF' },
-  'Gifts/Donations': { icon: 'volunteer_activism', color: '#AE81FF' },
+  // Lifestyle, Shopping & Entertainment (mauve)
+  'Entertainment': { icon: 'movie', color: '#8872a8' },
+  'Subscriptions': { icon: 'autorenew', color: '#8872a8' },
+  'Electronics': { icon: 'devices', color: '#8872a8' },
+  'Clothing': { icon: 'checkroom', color: '#8872a8' },
+  'Hobbies': { icon: 'palette', color: '#8872a8' },
+  'Gifts/Donations': { icon: 'volunteer_activism', color: '#8872a8' },
 
-  // Health & Care (Orange)
-  'Healthcare': { icon: 'medical_services', color: '#FD971F' },
-  'Personal Care': { icon: 'face', color: '#FD971F' },
-  'Fitness': { icon: 'fitness_center', color: '#FD971F' },
-  'Pet Care': { icon: 'pets', color: '#FD971F' },
+  // Health & Care (teal)
+  'Healthcare': { icon: 'medical_services', color: '#4c8b84' },
+  'Personal Care': { icon: 'face', color: '#4c8b84' },
+  'Fitness': { icon: 'fitness_center', color: '#4c8b84' },
+  'Pet Care': { icon: 'pets', color: '#4c8b84' },
 
-  // Income (Green)
-  'Salary': { icon: 'payments', color: '#a6e22e' },
-  'Side Hustle Income': { icon: 'monetization_on', color: '#a6e22e' },
-  'Freelance Work': { icon: 'work', color: '#a6e22e' },
+  // Income (green)
+  'Salary': { icon: 'payments', color: '#5a8a5c' },
+  'Side Hustle Income': { icon: 'monetization_on', color: '#5a8a5c' },
+  'Freelance Work': { icon: 'work', color: '#5a8a5c' },
 };
 
-const DEFAULT_DISPLAY = { icon: 'category', color: '#75715E' };
+const DEFAULT_DISPLAY = { icon: 'category', color: '#80827b' };
 
 function getCategoryDisplay(categoryName: string) {
   return CATEGORY_DISPLAY[categoryName] || DEFAULT_DISPLAY;
@@ -83,7 +83,7 @@ export function mapBudget(
 ): CategoryBudget {
   const category = categories.find((c) => c.id === b.categoryId);
   const categoryName = b.categoryId ? (category?.name || 'Unknown') : 'All Categories';
-  const display = b.categoryId ? getCategoryDisplay(categoryName) : { icon: 'account_balance_wallet', color: '#F92672' };
+  const display = b.categoryId ? getCategoryDisplay(categoryName) : { icon: 'account_balance_wallet', color: '#80827b' };
   const spent = b.currentSpent ?? 0;
   const remaining = b.remainingAmount ?? (b.amount - spent);
   const percentageUsed = b.percentageUsed ?? (b.amount > 0 ? (spent / b.amount) * 100 : 0);

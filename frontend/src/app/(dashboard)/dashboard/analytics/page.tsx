@@ -4,10 +4,14 @@ import { useState, useMemo } from 'react';
 import { useMonthlyAnalytics } from '@/lib/hooks/use-analytics';
 import { useCategories } from '@/lib/hooks/use-categories';
 import { mapMonthlySummary } from '@/lib/api/mappers';
-import AnalyticsSummaryCards from '@/components/dashboard/analytics/AnalyticsSummaryCards';
+import CategoryBars from '@/components/ledger/CategoryBars';
+import Card from '@/components/ui/Card';
+import PageHeader from '@/components/ui/PageHeader';
+import { SkeletonRows } from '@/components/ui/Skeleton';
+import StateMessage from '@/components/ui/StateMessage';
+import StatStrip from '@/components/ui/StatStrip';
+import { formatCurrency } from '@/lib/utils';
 import PeriodSelector from '@/components/dashboard/analytics/PeriodSelector';
-import CategoryBreakdownChart from '@/components/dashboard/analytics/CategoryBreakdownChart';
-import TopCategoriesList from '@/components/dashboard/analytics/TopCategoriesList';
 
 type Period = 'month' | 'quarter' | 'year';
 
@@ -43,69 +47,66 @@ export default function AnalyticsPage() {
   };
 
   return (
-    <div className="max-w-7xl">
-      {/* Page Header */}
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-text-main mb-2">Analytics</h1>
-        <p className="text-text-muted">
-          Insights into your spending patterns and financial health
-        </p>
-      </div>
+    <div className="mx-auto max-w-7xl">
+      <PageHeader title="Analytics">
+        <PeriodSelector
+          selectedPeriod={selectedPeriod}
+          onPeriodChange={setSelectedPeriod}
+          currentPeriodLabel={currentPeriodLabel}
+          onPrev={handlePrevPeriod}
+          onNext={handleNextPeriod}
+        />
+      </PageHeader>
 
-      {/* Period Selector */}
-      <PeriodSelector
-        selectedPeriod={selectedPeriod}
-        onPeriodChange={setSelectedPeriod}
-        currentPeriodLabel={currentPeriodLabel}
-        onPrev={handlePrevPeriod}
-        onNext={handleNextPeriod}
-      />
-
-      {/* Loading/Error */}
       {isLoading && (
-        <div className="glass-panel rounded-lg p-12 text-center">
-          <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-sm text-text-muted">Loading analytics...</p>
-        </div>
+        <Card>
+          <SkeletonRows rows={8} label="Loading analytics" />
+        </Card>
       )}
 
       {isError && (
-        <div className="glass-panel rounded-lg p-12 text-center">
-          <span className="material-symbols-outlined text-4xl text-primary mb-4 block">error</span>
-          <p className="text-sm text-text-muted">Failed to load analytics</p>
-        </div>
+        <Card>
+          <StateMessage kind="error" title="Analytics could not be loaded" description="Reload the page to try again." />
+        </Card>
       )}
 
       {!isLoading && !isError && analytics && (
         <>
-          {/* Summary Cards */}
-          <AnalyticsSummaryCards
-            totalSpending={analytics.totalSpending}
-            netSavings={analytics.netSavings}
-            budgetAdherence={analytics.budgetAdherence}
+          <StatStrip
+            className="mb-4"
+            stats={[
+              {
+                label: 'Income',
+                value: formatCurrency(analytics.totalIncome),
+                tone: analytics.totalIncome > 0 ? 'positive' : 'neutral',
+              },
+              { label: 'Spent', value: formatCurrency(analytics.totalSpending) },
+              {
+                label: 'Net',
+                value: formatCurrency(analytics.netSavings),
+                tone: analytics.netSavings < 0 ? 'negative' : 'neutral',
+              },
+            ]}
           />
 
-          {/* Category Breakdown Chart */}
-          <CategoryBreakdownChart categories={analytics.categoryBreakdown} />
-
-          {/* Top Categories List */}
-          <TopCategoriesList
-            categories={analytics.topCategories}
-            totalSpending={analytics.totalSpending}
-          />
+          <Card title="Spending by category" description="Share of everything spent this period">
+            {analytics.categoryBreakdown.length === 0 ? (
+              <StateMessage kind="empty" title="No spending in this period" />
+            ) : (
+              <CategoryBars categories={analytics.categoryBreakdown} />
+            )}
+          </Card>
         </>
       )}
 
       {!isLoading && !isError && !analytics && (
-        <div className="glass-panel rounded-lg p-12 text-center">
-          <span className="material-symbols-outlined text-6xl text-text-muted mb-4 block">
-            bar_chart
-          </span>
-          <h3 className="text-lg font-semibold text-text-main mb-2">No data available</h3>
-          <p className="text-sm text-text-muted">
-            No transactions found for this period. Start adding transactions to see analytics.
-          </p>
-        </div>
+        <Card>
+          <StateMessage
+            kind="empty"
+            title="Nothing to show for this period"
+            description="Add transactions dated in this month to see a breakdown."
+          />
+        </Card>
       )}
     </div>
   );

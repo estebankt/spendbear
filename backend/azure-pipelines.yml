@@ -200,7 +200,7 @@ stages:
 
 # ─────────────────────────────────────────────
 - stage: Migrate
-  displayName: 'Apply Database Migrations'
+  displayName: 'Migrate → Staging'
   dependsOn: Build
   condition: |
     and(
@@ -212,76 +212,11 @@ stages:
       )
     )
   variables:
-  - group: spendbear-production-vars
+  - group: spendbear-staging-vars
   jobs:
   - deployment: migrate_staging_db
     displayName: 'Run Migration Bundles (Staging)'
     environment: 'Staging'
-    variables:
-    - group: spendbear-staging-vars
-    pool:
-      vmImage: 'ubuntu-latest'
-    strategy:
-      runOnce:
-        deploy:
-          steps:
-          - download: current
-            artifact: migration-bundles
-
-          - script: chmod +x $(Pipeline.Workspace)/migration-bundles/efbundle-*
-            displayName: 'Make bundles executable'
-
-          - script: |
-              export ConnectionStrings__DefaultConnection="$(CONNECTIONSTRING_DEFAULTCONNECTION)"
-              $(Pipeline.Workspace)/migration-bundles/efbundle-identity \
-                --connection "$(CONNECTIONSTRING_DEFAULTCONNECTION)"
-            displayName: 'Migrate: Identity'
-
-          - script: |
-              export ConnectionStrings__DefaultConnection="$(CONNECTIONSTRING_DEFAULTCONNECTION)"
-              $(Pipeline.Workspace)/migration-bundles/efbundle-spending \
-                --connection "$(CONNECTIONSTRING_DEFAULTCONNECTION)"
-            displayName: 'Migrate: Spending'
-
-          - script: |
-              export ConnectionStrings__DefaultConnection="$(CONNECTIONSTRING_DEFAULTCONNECTION)"
-              $(Pipeline.Workspace)/migration-bundles/efbundle-budgets \
-                --connection "$(CONNECTIONSTRING_DEFAULTCONNECTION)"
-            displayName: 'Migrate: Budgets'
-
-          - script: |
-              export ConnectionStrings__DefaultConnection="$(CONNECTIONSTRING_DEFAULTCONNECTION)"
-              $(Pipeline.Workspace)/migration-bundles/efbundle-notifications \
-                --connection "$(CONNECTIONSTRING_DEFAULTCONNECTION)"
-            displayName: 'Migrate: Notifications'
-
-          - script: |
-              export ConnectionStrings__DefaultConnection="$(CONNECTIONSTRING_DEFAULTCONNECTION)"
-              $(Pipeline.Workspace)/migration-bundles/efbundle-analytics \
-                --connection "$(CONNECTIONSTRING_DEFAULTCONNECTION)"
-            displayName: 'Migrate: Analytics'
-
-          - script: |
-              export ConnectionStrings__DefaultConnection="$(CONNECTIONSTRING_DEFAULTCONNECTION)"
-              $(Pipeline.Workspace)/migration-bundles/efbundle-statementimport \
-                --connection "$(CONNECTIONSTRING_DEFAULTCONNECTION)"
-            displayName: 'Migrate: StatementImport'
-
-          - script: |
-              CONN="$(CONNECTIONSTRING_DEFAULTCONNECTION)"
-              parse() { echo "$CONN" | tr ';' '\n' | grep -i "^$1=" | head -1 | sed "s/^[^=]*=//"; }
-              export PGHOST=$(parse "Host")
-              export PGDATABASE=$(parse "Database")
-              export PGUSER=$(parse "Username")
-              export PGPASSWORD=$(parse "Password")
-              export PGPORT=$(parse "Port"); export PGPORT=${PGPORT:-5432}
-              SSL=$(parse "SSL Mode"); export PGSSLMODE=${SSL:-require}; export PGSSLMODE=$(echo "$PGSSLMODE" | tr '[:upper:]' '[:lower:]')
-              psql -f $(Pipeline.Workspace)/migration-bundles/outbox-init.sql
-            displayName: 'Migrate: Shared Outbox Table'
-
-  - deployment: migrate_db
-    displayName: 'Run Migration Bundles (Production)'
-    environment: 'Production'
     pool:
       vmImage: 'ubuntu-latest'
     strategy:
@@ -404,14 +339,93 @@ stages:
             displayName: 'Smoke Test'
 
 # ─────────────────────────────────────────────
-- stage: DeployProduction
-  displayName: 'Deploy → Production'
+# Production's database only changes in a manual production run, right before the deploy.
+- stage: MigrateProduction
+  displayName: 'Migrate → Production'
   dependsOn: [Build, Migrate, DeployStaging]
   condition: |
     and(
       in(dependencies.Build.result, 'Succeeded'),
       in(dependencies.Migrate.result, 'Succeeded'),
       in(dependencies.DeployStaging.result, 'Succeeded', 'Skipped'),
+      eq(variables['Build.SourceBranch'], 'refs/heads/main'),
+      eq(variables['Build.Reason'], 'Manual'),
+      eq('${{ parameters.deployTarget }}', 'production')
+    )
+  variables:
+  - group: spendbear-production-vars
+  jobs:
+  - deployment: migrate_db
+    displayName: 'Run Migration Bundles (Production)'
+    environment: 'Production'
+    pool:
+      vmImage: 'ubuntu-latest'
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - download: current
+            artifact: migration-bundles
+
+          - script: chmod +x $(Pipeline.Workspace)/migration-bundles/efbundle-*
+            displayName: 'Make bundles executable'
+
+          - script: |
+              export ConnectionStrings__DefaultConnection="$(CONNECTIONSTRING_DEFAULTCONNECTION)"
+              $(Pipeline.Workspace)/migration-bundles/efbundle-identity \
+                --connection "$(CONNECTIONSTRING_DEFAULTCONNECTION)"
+            displayName: 'Migrate: Identity'
+
+          - script: |
+              export ConnectionStrings__DefaultConnection="$(CONNECTIONSTRING_DEFAULTCONNECTION)"
+              $(Pipeline.Workspace)/migration-bundles/efbundle-spending \
+                --connection "$(CONNECTIONSTRING_DEFAULTCONNECTION)"
+            displayName: 'Migrate: Spending'
+
+          - script: |
+              export ConnectionStrings__DefaultConnection="$(CONNECTIONSTRING_DEFAULTCONNECTION)"
+              $(Pipeline.Workspace)/migration-bundles/efbundle-budgets \
+                --connection "$(CONNECTIONSTRING_DEFAULTCONNECTION)"
+            displayName: 'Migrate: Budgets'
+
+          - script: |
+              export ConnectionStrings__DefaultConnection="$(CONNECTIONSTRING_DEFAULTCONNECTION)"
+              $(Pipeline.Workspace)/migration-bundles/efbundle-notifications \
+                --connection "$(CONNECTIONSTRING_DEFAULTCONNECTION)"
+            displayName: 'Migrate: Notifications'
+
+          - script: |
+              export ConnectionStrings__DefaultConnection="$(CONNECTIONSTRING_DEFAULTCONNECTION)"
+              $(Pipeline.Workspace)/migration-bundles/efbundle-analytics \
+                --connection "$(CONNECTIONSTRING_DEFAULTCONNECTION)"
+            displayName: 'Migrate: Analytics'
+
+          - script: |
+              export ConnectionStrings__DefaultConnection="$(CONNECTIONSTRING_DEFAULTCONNECTION)"
+              $(Pipeline.Workspace)/migration-bundles/efbundle-statementimport \
+                --connection "$(CONNECTIONSTRING_DEFAULTCONNECTION)"
+            displayName: 'Migrate: StatementImport'
+
+          - script: |
+              CONN="$(CONNECTIONSTRING_DEFAULTCONNECTION)"
+              parse() { echo "$CONN" | tr ';' '\n' | grep -i "^$1=" | head -1 | sed "s/^[^=]*=//"; }
+              export PGHOST=$(parse "Host")
+              export PGDATABASE=$(parse "Database")
+              export PGUSER=$(parse "Username")
+              export PGPASSWORD=$(parse "Password")
+              export PGPORT=$(parse "Port"); export PGPORT=${PGPORT:-5432}
+              SSL=$(parse "SSL Mode"); export PGSSLMODE=${SSL:-require}; export PGSSLMODE=$(echo "$PGSSLMODE" | tr '[:upper:]' '[:lower:]')
+              psql -f $(Pipeline.Workspace)/migration-bundles/outbox-init.sql
+            displayName: 'Migrate: Shared Outbox Table'
+
+# ─────────────────────────────────────────────
+- stage: DeployProduction
+  displayName: 'Deploy → Production'
+  dependsOn: [Build, MigrateProduction]
+  condition: |
+    and(
+      in(dependencies.Build.result, 'Succeeded'),
+      in(dependencies.MigrateProduction.result, 'Succeeded'),
       eq(variables['Build.Reason'], 'Manual'),
       eq('${{ parameters.deployTarget }}', 'production')
     )

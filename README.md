@@ -91,8 +91,9 @@ Both pipelines live in Azure DevOps (`spendbear` org, `SpendBear` project). Trig
 | Stage | Trigger | Description |
 |---|---|---|
 | Build & Test | Every push / PR | Compile, unit tests, integration tests (TestContainers) |
-| Migrate | After build on `main` | Run EF Core migration bundle against the target DB |
+| Migrate Staging | After build on `main` | Run EF Core migration bundles against the staging DB |
 | Deploy Staging | Auto on `main` merge | Deploy container to Azure Web App (staging slot) + smoke test |
+| Migrate Production | Manual (`deployTarget=production`) | Run the same bundles against the production DB |
 | Deploy Production | Manual (`deployTarget=production`) | Promote to production slot + smoke test |
 
 ### Frontend Pipeline (`frontend/azure-pipelines.yml`)

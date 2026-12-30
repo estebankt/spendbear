@@ -100,7 +100,7 @@ stages:
                     DEPLOY_URL=$(vercel deploy \
                       --token $(VERCEL_TOKEN) \
                       --yes \
-                      2>&1 | tail -1)
+                      2>/dev/null | tail -1)
                     echo "Staging URL: $DEPLOY_URL"
                     echo "##vso[task.setvariable variable=STAGING_URL]$DEPLOY_URL"
                   workingDirectory: frontend

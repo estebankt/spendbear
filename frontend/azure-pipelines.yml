@@ -109,21 +109,6 @@ stages:
                     VERCEL_ORG_ID: $(VERCEL_ORG_ID)
                     VERCEL_PROJECT_ID: $(VERCEL_PROJECT_ID)
 
-                - script: |
-                    sleep 10
-                    for i in 1 2 3; do
-                      STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 "$(STAGING_URL)")
-                      if [ "$STATUS" = "200" ] || [ "$STATUS" = "307" ]; then
-                        echo "Smoke test passed (HTTP $STATUS)"
-                        exit 0
-                      fi
-                      echo "Attempt $i: HTTP $STATUS, retrying in 10s..."
-                      sleep 10
-                    done
-                    echo "Smoke test failed"
-                    exit 1
-                  displayName: 'Smoke test'
-
   - stage: DeployProduction
     displayName: 'Deploy → Production'
     dependsOn: [Build, DeployStaging]

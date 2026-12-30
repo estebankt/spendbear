@@ -1,119 +1,197 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;900&display=swap');
 @import "tailwindcss";
 
+/* Design tokens. Rules for using them are in /DESIGN.md. */
 :root {
-  /* Existing colors */
-  --background-light: #f8f5f6;
-  --background-dark: #1E1F1C;
-  --surface-dark: #272822;
-  --primary: #f92472;
-  --accent-blue: #66d9ef;
-  --accent-green: #a6e22e;
-  --accent-yellow: #e6db74;
-  --text-main: #F8F8F2;
-  --text-muted: #cfcfc2;
+  color-scheme: light dark;
 
-  /* Additional Monokai colors from dashboard */
-  --monokai-orange: #FD971F;
-  --monokai-purple: #AE81FF;
-  --monokai-gray: #75715E;
-  --monokai-dark: #1E1F1C;
-  --surface-dark-highlight: #49483E;
-  --border-color: #75715E;
+  --canvas: #fafaf8;
+  --surface: #ffffff;
+  --sunken: #f1f1ed;
+  --line: rgb(23 24 22 / 0.12);
+  --control: rgb(23 24 22 / 0.5);
+  --ink: #171816;
+  --muted: #5e605a;
+  --accent: #24487f;
+  --on-accent: #ffffff;
+  --scrim: rgb(23 24 22 / 0.4);
+
+  /* Financial states only */
+  --positive: #1b6b45;
+  --negative: #a93628;
+  --warning: #855700;
+
+  /* Failures and form errors */
+  --danger: #a93628;
 }
 
-@theme inline {
-  /* Existing theme vars */
-  --color-primary: var(--primary);
-  --color-background-light: var(--background-light);
-  --color-background-dark: var(--background-dark);
-  --color-surface-dark: var(--surface-dark);
-  --color-accent-blue: var(--accent-blue);
-  --color-accent-green: var(--accent-green);
-  --color-accent-yellow: var(--accent-yellow);
-  --color-text-main: var(--text-main);
-  --color-text-muted: var(--text-muted);
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #121311;
+    --surface: #1a1b19;
+    --sunken: #242522;
+    --line: rgb(255 255 255 / 0.12);
+    --control: rgb(255 255 255 / 0.42);
+    --ink: #f1f1ec;
+    --muted: #a5a79f;
+    --accent: #9dbbea;
+    --on-accent: #10192a;
+    --scrim: rgb(0 0 0 / 0.6);
 
-  /* New theme vars */
-  --color-monokai-orange: var(--monokai-orange);
-  --color-monokai-purple: var(--monokai-purple);
-  --color-monokai-gray: var(--monokai-gray);
-  --color-monokai-dark: var(--monokai-dark);
-  --color-surface-dark-highlight: var(--surface-dark-highlight);
-  --color-border-color: var(--border-color);
+    --positive: #74c69d;
+    --negative: #f0988b;
+    --warning: #ddb35c;
 
-  /* Font */
-  --font-display: Inter, sans-serif;
-}
-
-/* Custom classes from dashboard design */
-.glass-panel {
-  background: #2D2E28;
-  border: 1px solid #49483E;
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
-}
-
-.glass-sidebar {
-  background: #1E1F1C;
-  border-right: 1px solid #49483E;
-}
-
-.nav-item-active {
-  background: #3E3D32;
-  color: #F92672;
-  border-left: 3px solid #F92672;
-}
-
-.nav-item-active .material-symbols-outlined {
-  color: #F92672;
-}
-
-/* Scrollbar styling (from dashboard) */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-::-webkit-scrollbar-track {
-  background: #1E1F1C;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #75715E;
-  border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #AE81FF;
-}
-
-/* Material Symbols settings */
-.material-symbols-outlined {
-  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
-}
-
-.icon-filled {
-  font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
-}
-
-/* Animation utilities */
-.animate-enter {
-  animation: enter 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
-  opacity: 0;
-  transform: translateY(10px);
-}
-
-@keyframes enter {
-  to {
-    opacity: 1;
-    transform: translateY(0);
+    --danger: #f0988b;
   }
 }
 
-.delay-100 { animation-delay: 100ms; }
-.delay-200 { animation-delay: 200ms; }
-.delay-300 { animation-delay: 300ms; }
+/* Density is set once per layout */
+[data-density="editorial"] {
+  --section-y: 4.5rem;
+  --gutter: 1.25rem;
+  --card-pad: 1.25rem;
+  --cell-x: 1rem;
+  --row-h: 2.75rem;
+}
 
-body {
-  font-family: Inter, sans-serif;
+[data-density="compact"] {
+  --section-y: 1.25rem;
+  --gutter: 1rem;
+  --card-pad: 1rem;
+  --cell-x: 0.75rem;
+  --row-h: 2.5rem;
+}
+
+@media (min-width: 64rem) {
+  [data-density="editorial"] {
+    --section-y: 7rem;
+    --gutter: 2.5rem;
+  }
+
+  [data-density="compact"] {
+    --gutter: 1.5rem;
+  }
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-line: var(--line);
+  --color-control: var(--control);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-scrim: var(--scrim);
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --radius-card: 6px;
+  --radius-control: 4px;
+
+  --spacing-section: var(--section-y);
+  --spacing-gutter: var(--gutter);
+  --spacing-card: var(--card-pad);
+  --spacing-cell: var(--cell-x);
+  --spacing-row: var(--row-h);
+
+  --default-transition-duration: 120ms;
+}
+
+@layer base {
+  body {
+    background: var(--canvas);
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Browsers reset this on form controls, so it has to be repeated */
+  input,
+  select,
+  textarea,
+  button {
+    font-variant-numeric: tabular-nums;
+  }
+
+  *,
+  ::before,
+  ::after {
+    border-color: var(--line);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled),
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+}
+
+@layer components {
+  .icon {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 1em;
+    height: 1em;
+    overflow: hidden;
+    font-family: var(--font-icons);
+    font-weight: 400;
+    font-style: normal;
+    line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
+    white-space: nowrap;
+    direction: ltr;
+    font-feature-settings: "liga";
+    user-select: none;
+  }
+
+  .field {
+    display: block;
+    width: 100%;
+    height: 2.25rem;
+    padding-inline: 0.625rem;
+    border: 1px solid var(--control);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 0.875rem;
+  }
+
+  .field::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+
+  /* 16px stops iOS zooming the page when a field is focused */
+  @media (max-width: 47.99rem) {
+    .field {
+      height: 2.75rem;
+      font-size: 1rem;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }

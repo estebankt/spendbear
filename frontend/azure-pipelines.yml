@@ -104,7 +104,6 @@ stages:
                     DEPLOY_URL=$(grep -oE "https://[a-zA-Z0-9._/-]+" /tmp/vercel_deploy.txt | grep "vercel.app" | tail -1)
                     echo "Staging URL: $DEPLOY_URL"
                     echo "##vso[task.setvariable variable=STAGING_URL]$DEPLOY_URL"
-                  workingDirectory: frontend
                   displayName: 'Deploy to Vercel (staging)'
                   env:
                     VERCEL_ORG_ID: $(VERCEL_ORG_ID)
@@ -163,7 +162,6 @@ stages:
                       --token $(VERCEL_TOKEN) \
                       --yes
                     echo "Production deployed to https://spendbear.vercel.app"
-                  workingDirectory: frontend
                   displayName: 'Deploy to Vercel (production)'
                   env:
                     VERCEL_ORG_ID: $(VERCEL_ORG_ID)

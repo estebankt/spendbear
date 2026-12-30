@@ -100,6 +100,7 @@ Both pipelines in Azure DevOps (`spendbear` org, `SpendBear` project) are path-s
 
 **Frontend Vercel deployments:**
 - Vercel CLI must run from the **repo root**, not from `workingDirectory: frontend` — Vercel reads the `projectJson` root directory setting (`frontend/`), and running from inside it doubles the path.
+- Every staging deploy is aliased to `https://spendbear-staging.vercel.app`. Auth0 login only works there, not on the per-deploy URLs, because `APP_BASE_URL` for Vercel Preview is that address.
 - Vercel Authentication (Deployment Protection) is enabled on preview URLs — curl smoke tests against staging URLs will fail with 401. Smoke tests only run against the production URL (`spendbear.vercel.app`).
 
 ---

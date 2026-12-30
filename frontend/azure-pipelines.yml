@@ -19,6 +19,8 @@ pr:
 
 variables:
   NODE_VERSION: '22.x'
+  # Fixed address for staging. Auth0 and the Vercel Preview APP_BASE_URL both use it.
+  STAGING_DOMAIN: 'spendbear-staging.vercel.app'
 
 stages:
   - stage: Build
@@ -97,6 +99,7 @@ stages:
                   displayName: 'Install Vercel CLI'
 
                 - script: |
+                    set -eo pipefail
                     vercel deploy \
                       --token $(VERCEL_TOKEN) \
                       --yes \
@@ -108,6 +111,13 @@ stages:
                   env:
                     VERCEL_ORG_ID: $(VERCEL_ORG_ID)
                     VERCEL_PROJECT_ID: $(VERCEL_PROJECT_ID)
+
+                - script: |
+                    vercel alias set "$(STAGING_URL)" "$(STAGING_DOMAIN)" \
+                      --token $(VERCEL_TOKEN) \
+                      --scope $(VERCEL_ORG_ID)
+                    echo "Staging is at https://$(STAGING_DOMAIN)"
+                  displayName: 'Point the staging address at this deployment'
 
   - stage: DeployProduction
     displayName: 'Deploy → Production'

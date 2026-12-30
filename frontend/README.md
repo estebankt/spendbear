@@ -142,7 +142,7 @@ The pipeline is defined in `azure-pipelines.yml` and runs in Azure DevOps (`spen
 | Stage | Trigger | What it does |
 |---|---|---|
 | Build & Validate | Every push and PR | Lint, type-check, `next build` |
-| Deploy Staging | Auto on `main` merge | Vercel CLI preview deployment |
+| Deploy Staging | Auto on `main` merge | Vercel CLI preview deployment, served at `https://spendbear-staging.vercel.app` |
 | Deploy Production | Manual (`deployTarget=production`) | Vercel CLI `--prod` deployment + smoke test |
 
 Deployments use the Vercel CLI rather than Vercel's GitHub integration (GitHub auto-deploy is disabled). The production URL is `https://spendbear.vercel.app`.

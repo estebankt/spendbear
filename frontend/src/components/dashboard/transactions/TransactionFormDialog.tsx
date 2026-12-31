@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { createTransactionSchema, type CreateTransactionInput } from '@/lib/api/schemas';
@@ -12,26 +11,19 @@ import Dialog from '@/components/ui/Dialog';
 import Field from '@/components/ui/Field';
 import type { ApiTransaction } from '@/lib/api/types';
 
-const EMPTY_DEFAULTS: CreateTransactionInput = {
-  amount: 0,
-  currency: 'USD',
-  date: '',
-  description: '',
-  categoryId: '',
-  type: 'Expense',
-};
-
 interface TransactionFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   transaction: ApiTransaction | null; // null = create, non-null = edit
 }
 
-export default function TransactionFormDialog({
-  open,
-  onOpenChange,
-  transaction,
-}: TransactionFormDialogProps) {
+export default function TransactionFormDialog({ open, onOpenChange, transaction }: TransactionFormDialogProps) {
+  // Mounted only while open, so each time starts with the right values. Don't use react-hook-form's
+  // `reset` for that: with React's compiler on, the form then ignores what the customer types.
+  return open ? <TransactionForm transaction={transaction} onClose={() => onOpenChange(false)} /> : null;
+}
+
+function TransactionForm({ transaction, onClose }: { transaction: ApiTransaction | null; onClose: () => void }) {
   const { data: categories = [] } = useCategories();
   const createMutation = useCreateTransaction();
   const updateMutation = useUpdateTransaction();
@@ -41,33 +33,20 @@ export default function TransactionFormDialog({
   const {
     register,
     handleSubmit,
-    reset,
     formState: { errors },
   } = useForm<CreateTransactionInput>({
     resolver: zodResolver(createTransactionSchema),
-    defaultValues: EMPTY_DEFAULTS,
+    defaultValues: transaction
+      ? {
+          amount: transaction.amount,
+          currency: transaction.currency,
+          date: toInputDateTime(transaction.date),
+          description: transaction.description,
+          categoryId: transaction.categoryId,
+          type: transaction.type as CreateTransactionInput['type'],
+        }
+      : { amount: 0, currency: 'USD', date: nowForInput(), description: '', categoryId: '', type: 'Expense' },
   });
-
-  // Fill the form when the dialog opens. EMPTY_DEFAULTS and `reset` keep their identity between
-  // renders, so this doesn't run again and clear what the customer is typing.
-  useEffect(() => {
-    if (!open) return;
-    if (transaction) {
-      reset({
-        amount: transaction.amount,
-        currency: transaction.currency,
-        date: toInputDateTime(transaction.date),
-        description: transaction.description,
-        categoryId: transaction.categoryId,
-        type: transaction.type as 'Income' | 'Expense',
-      });
-    } else {
-      reset({
-        ...EMPTY_DEFAULTS,
-        date: nowForInput(),
-      });
-    }
-  }, [open, transaction, reset]);
 
   const onSubmit = (data: CreateTransactionInput) => {
     const payload = {
@@ -78,21 +57,19 @@ export default function TransactionFormDialog({
     if (isEditing) {
       updateMutation.mutate(
         { id: transaction.id, input: payload },
-        { onSuccess: () => onOpenChange(false) }
+        { onSuccess: onClose }
       );
     } else {
       createMutation.mutate(payload, {
-        onSuccess: () => onOpenChange(false),
+        onSuccess: onClose,
       });
     }
   };
 
   const isPending = createMutation.isPending || updateMutation.isPending;
 
-  if (!open) return null;
-
   return (
-    <Dialog title={isEditing ? 'Edit transaction' : 'New transaction'} onClose={() => onOpenChange(false)}>
+    <Dialog title={isEditing ? 'Edit transaction' : 'New transaction'} onClose={onClose}>
       <form onSubmit={handleSubmit(onSubmit)} className="flex min-h-0 flex-col">
         <div className="space-y-3 overflow-y-auto p-card">
           <fieldset>
@@ -142,7 +119,7 @@ export default function TransactionFormDialog({
         </div>
 
         <div className="flex justify-end gap-2 border-t px-card py-3">
-          <Button variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
+          <Button variant="secondary" size="sm" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" size="sm" disabled={isPending}>

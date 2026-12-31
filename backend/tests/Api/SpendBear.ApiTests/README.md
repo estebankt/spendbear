@@ -31,9 +31,8 @@ These tests verify the **complete HTTP request/response cycle** including:
 ### Test Base Class
 
 `ApiTestBase.cs` provides:
-- PostgreSQL TestContainer setup (fresh database per test class)
+- A PostgreSQL database of its own for every test, copied from a migrated one (`TestDatabases.cs`)
 - `WebApplicationFactory<Program>` configuration
-- Automatic database migrations for all 6 modules
 - Event dispatcher registration
 - HttpClient for API calls
 
@@ -112,28 +111,11 @@ dotnet test tests/Api/SpendBear.ApiTests --filter "FullyQualifiedName~CreateCate
 ## Test Execution
 
 ### Test Isolation
-- Each test class gets a **fresh PostgreSQL container**
-- Tests within a class share the same database (fast)
-- Tests run **sequentially** to avoid Serilog conflicts
-- All data is cleaned up after test class completes
+- All tests share **one PostgreSQL container**, started by the first test
+- Every test gets a **database of its own**, a copy of one that is migrated and seeded, and its own running API
+- The database is dropped after the test
 
-### Test Timeline
-```
-1. Test Class starts
-   ├─ TestContainer starts PostgreSQL (2-3 seconds)
-   ├─ Apply all 6 migrations (1-2 seconds)
-   └─ Create HttpClient
-2. Tests run (sequential)
-   ├─ Test 1: HTTP request → API → Database → Assertions
-   ├─ Test 2: HTTP request → API → Database → Assertions
-   └─ Test N...
-3. Test Class ends
-   ├─ Dispose HttpClient
-   ├─ Dispose WebApplicationFactory
-   └─ Stop and remove PostgreSQL container
-```
-
-**Average execution time:** ~30-60 seconds for all 24 tests
+**Execution time:** about a minute on two cores.
 
 ## Integration with CI/CD
 
@@ -173,8 +155,8 @@ dotnet test tests/Api/SpendBear.ApiTests --logger "console;verbosity=normal"
 ### Check Database State
 While test is paused at breakpoint:
 ```csharp
-// Get connection string from container
-var connectionString = _postgresContainer.GetConnectionString();
+// The connection string of this test's database
+var connectionString = ConnectionString;
 // Use with psql or any DB tool to inspect data
 ```
 

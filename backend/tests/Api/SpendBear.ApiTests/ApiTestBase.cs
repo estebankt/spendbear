@@ -6,40 +6,31 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
-using SpendBear.Infrastructure.Core.Outbox;
-using Testcontainers.PostgreSql;
 using Xunit;
 
 namespace SpendBear.ApiTests;
 
 /// <summary>
-/// Base class for API tests using WebApplicationFactory and TestContainers.
-/// Provides a running API instance with PostgreSQL database for each test class.
+/// Base class for API tests. Each test has its own running API and its own PostgreSQL database.
 /// </summary>
 public abstract class ApiTestBase : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgresContainer = new PostgreSqlBuilder("postgres:16-alpine")
-        .WithDatabase("testdb")
-        .WithUsername("testuser")
-        .WithPassword("testpass")
-        .Build();
-
     protected WebApplicationFactory<Program> Factory = null!;
     protected HttpClient Client = null!;
 
-    protected Task StopDatabaseAsync() => _postgresContainer.StopAsync();
+    protected string ConnectionString { get; private set; } = null!;
 
-    protected string ConnectionString => _postgresContainer.GetConnectionString();
+    protected Task StopDatabaseAsync() => TestDatabases.DropAsync(ConnectionString);
 
     public virtual async Task InitializeAsync()
     {
-        // Start PostgreSQL container
-        await _postgresContainer.StartAsync();
+        ConnectionString = await TestDatabases.CreateAsync();
+        Factory = CreateFactory(ConnectionString);
+        Client = Factory.CreateClient();
+    }
 
-        var connectionString = _postgresContainer.GetConnectionString();
-
-        // Create web application factory
-        Factory = new WebApplicationFactory<Program>()
+    internal static WebApplicationFactory<Program> CreateFactory(string connectionString)
+        => new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder =>
             {
                 builder.ConfigureAppConfiguration((context, config) =>
@@ -77,12 +68,6 @@ public abstract class ApiTestBase : IAsyncLifetime
                 });
             });
 
-        Client = Factory.CreateClient();
-
-        // Apply migrations and create outbox table
-        await ApplyMigrationsAsync();
-    }
-
     private static void RemoveAndRegisterDbContext<TContext>(IServiceCollection services, string connectionString, string schema)
         where TContext : DbContext
     {
@@ -96,38 +81,10 @@ public abstract class ApiTestBase : IAsyncLifetime
                 b => b.MigrationsHistoryTable("__EFMigrationsHistory", schema)));
     }
 
-    private async Task ApplyMigrationsAsync()
-    {
-        using var scope = Factory.Services.CreateScope();
-
-        // Create outbox table first (OutboxProcessor hosted service may start immediately)
-        var config = scope.ServiceProvider.GetRequiredService<IConfiguration>();
-        var connectionString = config.GetConnectionString("DefaultConnection")!;
-        await OutboxTableInitializer.EnsureOutboxTableAsync(
-            connectionString,
-            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
-
-        // Apply migrations for each module
-        var spendingDb = scope.ServiceProvider.GetRequiredService<Spending.Infrastructure.Data.SpendingDbContext>();
-        await spendingDb.Database.MigrateAsync();
-
-        var budgetsDb = scope.ServiceProvider.GetRequiredService<Budgets.Infrastructure.Persistence.BudgetsDbContext>();
-        await budgetsDb.Database.MigrateAsync();
-
-        var identityDb = scope.ServiceProvider.GetRequiredService<Identity.Infrastructure.Data.IdentityDbContext>();
-        await identityDb.Database.MigrateAsync();
-
-        var notificationsDb = scope.ServiceProvider.GetRequiredService<Notifications.Infrastructure.Persistence.NotificationsDbContext>();
-        await notificationsDb.Database.MigrateAsync();
-
-        var analyticsDb = scope.ServiceProvider.GetRequiredService<Analytics.Infrastructure.Persistence.AnalyticsDbContext>();
-        await analyticsDb.Database.MigrateAsync();
-    }
-
     public virtual async Task DisposeAsync()
     {
-        await _postgresContainer.DisposeAsync();
-        await Factory.DisposeAsync();
         Client.Dispose();
+        await Factory.DisposeAsync();
+        await TestDatabases.DropAsync(ConnectionString);
     }
 }

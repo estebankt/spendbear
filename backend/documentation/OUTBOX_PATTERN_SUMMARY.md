@@ -206,4 +206,4 @@ Rebuilds analytics snapshots for the authenticated user from all their transacti
 
 - [Transactional Outbox Pattern](https://microservices.io/patterns/data/transactional-outbox.html)
 - [Technical Architecture](./architecture.md)
-- [Analytics Module Summary](./ANALYTICS_MODULE_SUMMARY.md)
+- [Modules](./MODULES.md)

@@ -71,8 +71,7 @@ cd frontend
 # Install dependencies
 npm install
 
-# Copy env template and fill in values
-cp .env.example .env.local
+# Create .env.local with the variables listed in frontend/README.md
 
 # Start development server
 npm run dev
@@ -116,4 +115,4 @@ Production frontend is live at `https://spendbear.vercel.app`.
 | [frontend/README.md](./frontend/README.md) | Frontend setup, project structure, environment variables, scripts |
 | [backend/CLAUDE.md](./backend/CLAUDE.md) | AI agent context for backend development |
 | [frontend/CLAUDE.md](./frontend/CLAUDE.md) | AI agent context for frontend development |
-| [backend/documentation/](./backend/documentation/) | Architecture, API reference, deployment guide, module summaries |
+| [backend/documentation/](./backend/documentation/) | Architecture, modules, API reference, requirements, status, deployment and operations |

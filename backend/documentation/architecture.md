@@ -1,460 +1,95 @@
-# Technical Architecture - SpendBear
+# Technical Architecture
 
-## System Overview
-
-SpendBear is designed as a **Modular Monolith** that can evolve into microservices. The architecture emphasizes:
-- **Module isolation** with clear boundaries
-- **Event-driven communication** between modules
-- **CQRS** for separating reads and writes
-- **Domain-Driven Design** for complex business logic
-
-## Architectural Principles
-
-### 1. Modular Monolith
-- Single deployable unit with logical module separation
-- Modules communicate via events only (no direct references)
-- Each module owns its data and exposes it via APIs
-- Prepared for future extraction to microservices
-
-### 2. Domain-Driven Design (DDD)
-- **Aggregates** enforce business invariants
-- **Value Objects** for immutable domain concepts
-- **Domain Events** for cross-aggregate communication
-- **Repositories** for aggregate persistence
-
-### 3. CQRS (without MediatR)
-- **Commands** modify state (write side)
-- **Queries** retrieve data (read side)
-- **Projections** for optimized read models
-- Direct handler injection, no mediator pattern
-
-### 4. Event-Driven Architecture
-- **Domain Events** for intra-module communication
-- **Integration Events** for cross-module boundaries
-- **Outbox Pattern** for reliable event publishing
-- **Event Sourcing** considered for audit trail (future)
-
-## Module Architecture
+SpendBear's API is a modular monolith: one program and one database, with six modules that keep to themselves. What each module does is in [MODULES.md](./MODULES.md).
 
 ```
-┌─────────────────────────────────────────────────────────┐
-│                     API Gateway                          │
-│                  (Authentication)                        │
-└─────────────┬───────────┬───────────┬──────────┬────────┘
-              │           │           │          │
-     ┌────────▼──────┐ ┌──▼───────┐ ┌▼────────┐ ┌▼────────┐ ┌▼───────────────┐
-     │   Identity    │ │ Spending │ │ Budgets │ │Analytics│ │StatementImport │
-     │    Module     │ │  Module  │ │ Module  │ │ Module  │ │    Module       │
-     └───────┬───────┘ └────┬─────┘ └────┬────┘ └────┬────┘ └───────┬────────┘
-             │              │             │           │              │
-     ┌───────▼──────────────▼─────────────▼───────────▼──────────────▼──┐
-     │                  Event Bus (Kafka/In-Memory)                     │
-     └──────────────────────────────────────────────────────────────────┘
-             │              │             │           │              │
-     ┌───────▼──────┐ ┌────▼─────┐ ┌────▼────┐ ┌────▼────┐ ┌──────▼─────┐
-     │  PostgreSQL  │ │  Redis   │ │ Outbox  │ │SendGrid │ │  OpenAI    │
-     │   (Neon)     │ │  Cache   │ │  Table  │ │  Email  │ │  (AI PDF)  │
-     └──────────────┘ └──────────┘ └─────────┘ └─────────┘ └────────────┘
+Browser ──> Next.js on Vercel ──(Auth0 token)──> ASP.NET Core API on Azure
+            app/api/backend/*                     │
+                                                  ├─ Identity ───────── Auth0 (email, removing logins)
+                                                  ├─ Spending
+                                                  ├─ Budgets
+                                                  ├─ Analytics
+                                                  ├─ Notifications ──── SendGrid (optional, off today)
+                                                  ├─ StatementImport ── OpenAI
+                                                  │
+                                                  └─ PostgreSQL on Neon: a schema per module, and the outbox
 ```
 
-## Module Details
+There is no cache, message broker or API gateway. The database is fast enough so far, and the outbox does the job of a broker inside one program.
 
-### Identity Module
-**Responsibility**: User management and authentication
+## Principles
 
-**Components**:
-- User Aggregate (Auth0UserId, Preferences)
-- Registration/Profile commands
-- JWT validation middleware
+**Modules.** Each has four projects: `Domain`, `Application`, `Infrastructure`, `Api`. References only point inwards, towards `Domain`. Modules reach each other in two ways:
 
-**Events Published**:
-- UserRegisteredEvent
-- ProfileUpdatedEvent
+- *Events*, for reacting to something that happened. The listening module references the other's `Domain` project for the event types, and nothing else of it. One exception exists: `SpendingCategoryProvider` in StatementImport reads categories through Spending's repository. Don't add more.
+- *Interfaces in the SharedKernel*, for asking something: `ITransactionReadService`, `ICategoryAccessService`, `IUserContactService`, `IUserDataStore`.
 
-### Spending Module (Core Domain)
-**Responsibility**: Transaction and category management
+**Domain-Driven Design.** Rules live in the aggregates, such as `Budget` and `StatementUpload`, not in handlers. They are created with a static `Create` that returns a `Result`.
 
-**Components**:
-- Transaction Aggregate
-- Category Entity
-- Money Value Object
-- Transaction Repository
+**CQRS without MediatR.** One folder per feature under `Application/Features`, with a command or query and its handler. Controllers call handlers directly.
 
-**Events Published**:
-- TransactionCreatedEvent
-- TransactionUpdatedEvent
-- TransactionDeletedEvent
-- CategoryCreatedEvent
+**Results instead of exceptions.** Expected failures return `Result` with an `Error(Code, Message)`. Exceptions are for bugs and outages; `GlobalExceptionHandlerMiddleware` turns them into Problem Details.
 
-**Events Consumed**: None (source of truth)
+## Events and the outbox
 
-### Budgets Module
-**Responsibility**: Budget limits and monitoring
-
-**Components**:
-- Budget Aggregate
-- Budget Calculator Service
-- Threshold Detector
-
-**Events Published**:
-- BudgetCreatedEvent
-- BudgetThresholdReachedEvent
-- BudgetExceededEvent
-
-**Events Consumed**:
-- TransactionCreatedEvent
-- TransactionUpdatedEvent
-- TransactionDeletedEvent
-
-### Analytics Module
-**Responsibility**: Reporting and insights
-
-**Components**:
-- Projection Handlers
-- Snapshot Aggregator
-- Trend Calculator
-
-**Events Published**: None (read-only)
-
-**Events Consumed**:
-- TransactionCreatedEvent
-- TransactionUpdatedEvent
-- BudgetCreatedEvent
-
-### Statement Import Module
-**Responsibility**: AI-powered bank statement parsing and transaction import
-
-**Components**:
-- StatementUpload Aggregate (upload lifecycle management)
-- ParsedTransaction Entity (AI-extracted transaction data)
-- OpenAI Statement Parsing Service (GPT-4o-mini)
-- PDF Text Extraction Service (PdfPig)
-- Category Provider (cross-module integration with Spending)
-- Transaction Creation Service (cross-module integration with Spending)
-- Local File Storage Service
-
-**Events Published**:
-- StatementImportConfirmedEvent (contains confirmed transactions for creation in Spending module)
-
-**Events Consumed**: None (initiates workflow, delegates to Spending module on confirmation)
-
-**Cross-Module Dependencies**:
-- Spending.Domain (ICategoryRepository for category lookup)
-- Spending.Application (CreateTransactionHandler for transaction creation on confirm)
-
-## Data Architecture
-
-### Database Design
-```sql
--- Identity Module
-CREATE TABLE users (
-    id UUID PRIMARY KEY,
-    auth0_user_id VARCHAR(255) UNIQUE NOT NULL,
-    email VARCHAR(255) UNIQUE NOT NULL,
-    display_name VARCHAR(100),
-    currency CHAR(3),
-    locale VARCHAR(10),
-    notification_preferences JSONB,
-    created_at TIMESTAMP,
-    updated_at TIMESTAMP
-);
-
--- Spending Module
-CREATE TABLE transactions (
-    id UUID PRIMARY KEY,
-    user_id UUID NOT NULL,
-    amount BIGINT NOT NULL, -- stored in cents
-    currency CHAR(3) NOT NULL,
-    date DATE NOT NULL,
-    category_id UUID NOT NULL,
-    merchant VARCHAR(255),
-    notes TEXT,
-    receipt_url VARCHAR(500),
-    created_at TIMESTAMP,
-    updated_at TIMESTAMP,
-    INDEX idx_user_date (user_id, date),
-    INDEX idx_user_category (user_id, category_id)
-);
-
-CREATE TABLE categories (
-    id UUID PRIMARY KEY,
-    user_id UUID, -- NULL for system defaults
-    name VARCHAR(50) NOT NULL,
-    icon VARCHAR(50),
-    color VARCHAR(7),
-    is_default BOOLEAN,
-    UNIQUE KEY uk_user_name (user_id, name)
-);
-
--- Budgets Module
-CREATE TABLE budgets (
-    id UUID PRIMARY KEY,
-    user_id UUID NOT NULL,
-    name VARCHAR(100),
-    amount_limit BIGINT NOT NULL,
-    period_type VARCHAR(20),
-    start_date DATE,
-    end_date DATE,
-    category_id UUID,
-    consumed_amount BIGINT DEFAULT 0,
-    INDEX idx_user_period (user_id, start_date, end_date)
-);
-
--- Statement Import Module
-CREATE TABLE statement_import.StatementUploads (
-    id UUID PRIMARY KEY,
-    user_id UUID NOT NULL,
-    original_file_name VARCHAR(500) NOT NULL,
-    stored_file_path VARCHAR(1000) NOT NULL,
-    uploaded_at TIMESTAMP NOT NULL,
-    status INTEGER NOT NULL, -- Uploading, Parsing, PendingReview, Confirmed, Failed, Cancelled
-    error_message VARCHAR(2000),
-    statement_month INTEGER,
-    statement_year INTEGER,
-    INDEX idx_user_id (user_id)
-);
-
-CREATE TABLE statement_import.ParsedTransactions (
-    id UUID PRIMARY KEY,
-    statement_upload_id UUID NOT NULL REFERENCES statement_import.StatementUploads(id) ON DELETE CASCADE,
-    date TIMESTAMP NOT NULL,
-    description VARCHAR(500) NOT NULL,
-    amount BIGINT NOT NULL, -- stored as cents (value * 100)
-    currency VARCHAR(3) NOT NULL,
-    suggested_category_id UUID NOT NULL,
-    confirmed_category_id UUID,
-    original_text VARCHAR(2000),
-    INDEX idx_statement_upload_id (statement_upload_id)
-);
-
--- Outbox Pattern (shared schema)
-CREATE TABLE shared.outbox_messages (
-    id UUID PRIMARY KEY,
-    event_type TEXT NOT NULL,              -- Assembly-qualified type name
-    payload JSONB NOT NULL,               -- JSON-serialized domain event
-    occurred_on TIMESTAMPTZ NOT NULL,     -- When the event originally occurred
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    processed_at TIMESTAMPTZ NULL,        -- NULL = unprocessed
-    retry_count INTEGER NOT NULL DEFAULT 0,
-    last_error TEXT NULL,                 -- Error from last failed attempt
-    source_module TEXT NOT NULL DEFAULT ''-- Module that generated the event
-    -- Partial indexes:
-    -- ix_outbox_unprocessed ON (created_at ASC) WHERE processed_at IS NULL
-    -- ix_outbox_processed_cleanup ON (processed_at) WHERE processed_at IS NOT NULL
-);
+```
+A transaction is saved
+  └─ same database transaction: TransactionCreatedEvent in shared.outbox_messages
+       └─ OutboxProcessor, about every second
+            ├─ Budgets:   adds up the period again ──> BudgetWarningEvent, if a level was crossed
+            │                                             └─ Notifications: stores the alert
+            └─ Analytics: calculates the month again
 ```
 
-### Caching Strategy
-- **Redis** for frequently accessed data
-- Cache keys: `user:{id}:profile`, `user:{id}:dashboard`
-- TTL: 5 minutes for dashboards, 30 minutes for profiles
-- Cache-aside pattern with lazy loading
+The change and its event are saved together, so neither exists without the other. Failed events are tried again with growing pauses. An event can run more than once, so **every handler must be safe to repeat**: calculate from the source instead of adding to a total, or store the event's id with the result. Details: [OUTBOX_PATTERN_SUMMARY.md](./OUTBOX_PATTERN_SUMMARY.md).
 
-## Event Flow Examples
+Two changes at once are caught with PostgreSQL's `xmin` as row version: the second one reads again and repeats its work.
 
-### Transaction Creation Flow
-```
-1. User submits transaction via API
-2. CreateTransactionHandler validates input
-3. Transaction aggregate created (domain validation)
-4. Transaction saved to database
-5. TransactionCreatedEvent saved to outbox
-6. Transaction returns success
-7. Background worker publishes event from outbox
-8. Budgets module consumes event, updates consumed amount
-9. If threshold reached, BudgetThresholdReachedEvent published
-10. Notifications module sends alert to user
-```
+## Database
 
-### Query Flow (Dashboard)
-```
-1. User requests dashboard
-2. Check Redis cache for user:{id}:dashboard
-3. If cache miss:
-   a. Query analytics projections
-   b. Aggregate current month data
-   c. Store in cache with 5min TTL
-4. Return dashboard data
+| Schema | Tables |
+|---|---|
+| `identity` | `Users` |
+| `spending` | `Transactions`, `categories` |
+| `budgets` | `Budgets` |
+| `analytics` | `analytic_snapshots` |
+| `notifications` | `Notifications`, `AlertPreferences` |
+| `statement_import` | `StatementUploads`, `ParsedTransactions`, `ParsingProgress` |
+| `shared` | `outbox_messages` |
+
+- One `DbContext` and one migration history per module. No foreign keys between modules.
+- The columns are in each module's `Configurations` folder, which is what counts.
+- The pipeline applies migrations before it deploys. Only in development does the API apply them at startup.
+
+New migration, from `backend/`:
+
+```bash
+dotnet ef migrations add <Name> --project src/Modules/<Module>/<Module>.Infrastructure \
+  --startup-project src/Api/SpendBear.Api --context <Module>DbContext
 ```
 
-## Cross-Cutting Concerns
+Check that the files land next to the module's other migrations; otherwise add `--output-dir`.
 
-### Authentication & Authorization
-- Auth0 for identity provider
-- JWT Bearer tokens
-- Claims-based authorization
-- User context from ClaimsPrincipal
+## Security
 
-### Error Handling
-```csharp
-public class Result<T>
-{
-    public bool IsSuccess { get; }
-    public T Value { get; }
-    public Error Error { get; }
-}
+- Auth0 signs in. The API checks the token's issuer and audience, and everything except the health checks needs one.
+- The browser never sees the token: Next.js keeps it in an encrypted cookie and adds it to each request.
+- Handlers get the user id from the token, never from the request, and every query filters by it. PostgreSQL's own row-level security isn't used.
+- Limits per customer, in `RateLimiting.cs`.
+- Secrets are environment variables: app settings in Azure, filled from the pipeline's variable groups.
+- Logs contain ids, no names, emails or descriptions of transactions.
 
-public class Error
-{
-    public string Code { get; }
-    public string Message { get; }
-    public ErrorType Type { get; }
-}
-```
+## Logging and monitoring
 
-### Logging
-- Structured logging with Serilog
-- Correlation IDs for request tracking
-- Log levels: Debug (dev), Information (staging), Warning (prod)
-- Sinks: Console, File, Application Insights
+Serilog writes structured logs. Errors, also those in the browser, go to Azure Application Insights when it is configured. What to watch and what to do is in [OPERATIONS.md](./OPERATIONS.md).
 
-### Monitoring
-- **Metrics**: Prometheus format
-  - Request duration
-  - Error rates
-  - Event processing lag
-- **Health Checks**: `/health`, `/health/ready` (database), `/health/events` (failed events)
-- **Errors**: Azure Application Insights, see [OPERATIONS.md](./OPERATIONS.md)
-- **Distributed Tracing**: OpenTelemetry (future)
+## Hosting
 
-## Security Architecture
+The API runs on Azure Web Apps, the app on Vercel and the database on Neon. The Azure DevOps pipeline tests, migrates and deploys staging after every merge to `main`; production is started by hand. See [AZURE_DEPLOYMENT_GUIDE.md](./AZURE_DEPLOYMENT_GUIDE.md).
 
-### API Security
-- HTTPS only (TLS 1.2+)
-- Rate limiting per user
-- CORS configuration for frontend
-- API versioning headers
+## Why
 
-### Data Security
-- Encryption at rest (PostgreSQL)
-- PII data minimization
-- Row-level security via user_id
-- No sensitive data in logs
-
-### Secret Management
-- Azure Key Vault for production
-- Environment variables for development
-- Connection string encryption
-- API key rotation policy
-
-## Deployment Architecture
-
-### Development
-```yaml
-version: '3.8'
-services:
-  postgres:
-    image: postgres:15
-  redis:
-    image: redis:7-alpine
-  kafka:
-    image: confluentinc/cp-kafka:latest
-```
-
-### Production (Azure)
-- **API**: Azure Web App (Linux container)
-- **Database**: PostgreSQL on Neon
-- **Cache**: Azure Cache for Redis
-- **Events**: Azure Event Hubs (Kafka-compatible)
-- **Storage**: Azure Blob Storage (receipts)
-- **CDN**: Azure CDN for static assets
-
-### CI/CD Pipeline (Azure DevOps)
-```yaml
-stages:
-  - Build:
-      - Restore, build, unit tests
-      - dotnet publish → zip artifact
-  - DeployStaging:
-      - Auto on push to main
-      - AzureWebApp@1 to spendbear-api-dev
-      - Apply app settings from variable group
-      - Smoke test /health/ready
-  - DeployProduction:
-      - Manual trigger only (deployTarget=production)
-      - Requires approval gate in Azure DevOps Environments
-      - AzureWebApp@1 to spendbear-api
-      - Smoke test /health/ready
-```
-
-## Performance Considerations
-
-### Database
-- Connection pooling (100 connections)
-- Query optimization with proper indexes
-- Partition transactions table by year (future)
-- Read replicas for analytics (future)
-
-### Caching
-- Redis for hot paths
-- Response caching for static data
-- ETag support for conditional requests
-
-### Async Processing
-- Background jobs for heavy operations
-- Event processing with retries
-- Batch imports in chunks of 1000
-
-## Scalability Path
-
-### Phase 1: Monolith (Current)
-- Single deployment
-- In-memory event bus
-- Local caching
-
-### Phase 2: Distributed Monolith
-- Multiple instances
-- Kafka for events
-- Redis distributed cache
-- Load balancer
-
-### Phase 3: Microservices (Future)
-- Extract Analytics as first service
-- API Gateway (Ocelot/YARP)
-- Service mesh (optional)
-- Container orchestration (K8s)
-
-## Disaster Recovery
-
-### Backup Strategy
-- Neon's history, for going back to an earlier moment. How far depends on the plan
-- Steps and restore test: [OPERATIONS.md](./OPERATIONS.md)
-
-### RTO/RPO Targets
-- RTO (Recovery Time): 4 hours
-- RPO (Recovery Point): 1 hour
-- Automated failover for critical services
-
-## Technology Decisions
-
-### Why Modular Monolith?
-- Simpler deployment and debugging
-- Lower operational overhead
-- Easier local development
-- Natural evolution to microservices
-
-### Why No MediatR?
-- Explicit over implicit
-- Better IDE navigation
-- Simpler debugging
-- Less magic/reflection
-
-### Why Outbox Pattern?
-- Guaranteed event delivery — events stored atomically with business data
-- Transactional consistency — no window where data is committed but events are lost
-- Resilience to failures — automatic retry with configurable max attempts
-- Event ordering preservation — processed in `created_at` order
-- Dead letter visibility — failed messages remain in table for investigation
-- See [Outbox Pattern Summary](./OUTBOX_PATTERN_SUMMARY.md) for full implementation details
-
-### Why PostgreSQL?
-- ACID compliance
-- JSON support for flexible schemas
-- Excellent .NET support
-- Cost-effective with Neon
-
-## References
-- [Domain-Driven Design](https://domainlanguage.com/ddd/)
-- [CQRS Pattern](https://martinfowler.com/bliki/CQRS.html)
-- [Outbox Pattern](https://microservices.io/patterns/data/transactional-outbox.html)
-- [Modular Monolith](https://www.kamilgrzybek.com/design/modular-monolith-primer/)
+- **Why a modular monolith?** One thing to deploy and debug, for a small team. The borders between modules leave the way open to split one off.
+- **Why no MediatR or AutoMapper?** You can follow a call from the controller to the database with "go to definition".
+- **Why an outbox?** Without it, a crash between saving and publishing loses the event, and a budget stays wrong.
+- **Why PostgreSQL?** Transactions, JSON columns, good support in .NET, and cheap to host on Neon.

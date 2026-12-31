@@ -90,6 +90,7 @@ export function mapBudget(
 
   return {
     id: b.id,
+    name: b.name,
     category: categoryName,
     categoryId: b.categoryId || 'global',
     icon: display.icon,
@@ -136,9 +137,7 @@ export function mapMonthlySummary(
     totalSpending: s.totalExpense,
     totalIncome: s.totalIncome,
     netSavings: s.netBalance,
-    budgetAdherence: 0, // Not available from backend — would need budget data
     categoryBreakdown,
     topCategories,
-    spendingTrend: [], // Not available from monthly summary endpoint
   };
 }

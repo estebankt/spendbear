@@ -1,36 +1,29 @@
 import StatStrip from '@/components/ui/StatStrip';
+import { totalsByPeriod } from '@/lib/budget-totals';
+import type { CategoryBudget } from '@/lib/types';
 import { formatCurrency } from '@/lib/utils';
 
 interface BudgetSummaryCardsProps {
-  leftToSpend: number;
-  totalBudgeted: number;
+  budgets: CategoryBudget[];
   daysRemaining: number;
   totalDaysInMonth: number;
 }
 
-export default function BudgetSummaryCards({
-  leftToSpend,
-  totalBudgeted,
-  daysRemaining,
-  totalDaysInMonth,
-}: BudgetSummaryCardsProps) {
-  const daysElapsed = totalDaysInMonth - daysRemaining;
-
+export default function BudgetSummaryCards({ budgets, daysRemaining, totalDaysInMonth }: BudgetSummaryCardsProps) {
   return (
     <StatStrip
       className="mb-4"
       stats={[
+        ...totalsByPeriod(budgets).map(({ period, budgeted, spent }) => ({
+          label: `${period} budget left`,
+          value: formatCurrency(budgeted - spent),
+          tone: spent > budgeted ? ('negative' as const) : ('neutral' as const),
+          note: `of ${formatCurrency(budgeted)}`,
+        })),
         {
-          label: 'Left to spend',
-          value: formatCurrency(leftToSpend),
-          tone: leftToSpend < 0 ? 'negative' : 'neutral',
-          note: totalBudgeted > 0 ? `${Math.round((leftToSpend / totalBudgeted) * 100)}% of total` : undefined,
-        },
-        { label: 'Total budgeted', value: formatCurrency(totalBudgeted) },
-        {
-          label: 'Days remaining',
+          label: 'Days left in the month',
           value: String(daysRemaining),
-          note: `${daysElapsed} of ${totalDaysInMonth} elapsed`,
+          note: `${totalDaysInMonth - daysRemaining} of ${totalDaysInMonth} elapsed`,
         },
       ]}
     />

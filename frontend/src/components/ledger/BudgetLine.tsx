@@ -6,14 +6,14 @@ import Meter from '@/components/ui/Meter';
 type BudgetLineProps = {
   budget: Pick<
     CategoryBudget,
-    'category' | 'icon' | 'color' | 'spent' | 'budgeted' | 'remaining' | 'percentageUsed' | 'isOverBudget' | 'isNearLimit'
+    'name' | 'category' | 'period' | 'icon' | 'color' | 'spent' | 'budgeted' | 'remaining' | 'percentageUsed' | 'isOverBudget' | 'isNearLimit'
   >;
   actions?: React.ReactNode;
 };
 
 /** One budget: what was spent, the limit, and how close it is. Shared by the app and the landing page. */
 export default function BudgetLine({ budget, actions }: BudgetLineProps) {
-  const { category, icon, color, spent, budgeted, remaining, percentageUsed, isOverBudget, isNearLimit } = budget;
+  const { name, category, period, icon, color, spent, budgeted, remaining, percentageUsed, isOverBudget, isNearLimit } = budget;
   const tone = isOverBudget ? 'negative' : isNearLimit ? 'warning' : 'positive';
   const text = { negative: 'text-negative', warning: 'text-warning', positive: 'text-muted' }[tone];
 
@@ -21,7 +21,12 @@ export default function BudgetLine({ budget, actions }: BudgetLineProps) {
     <div className="px-card py-2.5">
       <div className={cn('flex items-center gap-x-2.5 text-[13px]', !!actions && 'max-sm:flex-wrap')}>
         <Icon name={icon} style={{ color }} />
-        <span className="min-w-0 flex-1 truncate font-medium text-ink">{category}</span>
+        <span className="min-w-0 flex-1 truncate">
+          <span className="font-medium text-ink">{name}</span>
+          <span className="ml-2 text-xs text-muted">
+            {name === category ? period : `${category}, ${period.toLowerCase()}`}
+          </span>
+        </span>
         <span className={cn('whitespace-nowrap text-right text-muted', !!actions && 'max-sm:order-last max-sm:w-full max-sm:pl-7 max-sm:text-left')}>
           <span className="font-medium text-ink">{formatCurrency(spent)}</span> of {formatCurrency(budgeted)}
         </span>
@@ -34,7 +39,7 @@ export default function BudgetLine({ budget, actions }: BudgetLineProps) {
             ? `Over by ${formatCurrency(Math.abs(remaining))}`
             : `${isNearLimit ? 'Near limit, ' : ''}${formatCurrency(remaining)} left`}
         </span>
-        <span>{Math.round(percentageUsed)}%</span>
+        <span>{Math.floor(percentageUsed)}%</span>
       </p>
     </div>
   );

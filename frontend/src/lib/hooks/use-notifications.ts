@@ -4,10 +4,21 @@ import { apiErrorMessage } from '@/lib/api/client';
 import { notificationApi } from '@/lib/api/endpoints';
 import type { NotificationListParams } from '@/lib/api/types';
 
-export function useNotifications(params?: NotificationListParams) {
+export function useNotifications(params?: NotificationListParams, enabled = true) {
   return useQuery({
     queryKey: ['notifications', params],
     queryFn: () => notificationApi.list(params),
+    enabled,
+  });
+}
+
+/** How many are unread in total. The first page alone can't tell. */
+export function useUnreadCount(enabled: boolean) {
+  return useQuery({
+    queryKey: ['notifications', 'unread-count'],
+    queryFn: async () => (await notificationApi.list({ unreadOnly: true, pageSize: 1 })).totalCount,
+    enabled,
+    refetchInterval: 60_000, // Alerts arrive while the app is open
   });
 }
 

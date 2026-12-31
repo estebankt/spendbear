@@ -1,7 +1,4 @@
-/**
- * Core data type definitions for SpendBear Frontend
- * These types align with the backend API but serve mock data for now
- */
+/** What the components show. The mappers make these from the API's answers. */
 
 // Transaction Types
 export enum TransactionType {
@@ -33,6 +30,7 @@ export enum BudgetPeriod {
 
 export interface CategoryBudget {
   id: string;
+  name: string;
   category: string;
   categoryId: string;
   icon: string;
@@ -63,55 +61,6 @@ export interface MonthlyAnalytics {
   totalSpending: number;
   totalIncome: number;
   netSavings: number;
-  budgetAdherence: number; // percentage (0-100)
   categoryBreakdown: CategoryBreakdown[];
   topCategories: CategoryBreakdown[]; // top 5 by spending
-  spendingTrend: {
-    week: number;
-    actual: number;
-    projected: number;
-  }[];
-}
-
-// Transaction Filter Types
-export interface TransactionFilters {
-  searchQuery?: string;
-  startDate?: string;
-  endDate?: string;
-  categoryId?: string;
-  type?: TransactionType | 'all';
-}
-
-// Notification Types (for future use)
-export enum NotificationStatus {
-  Pending = 0,
-  Read = 1,
-  Dismissed = 2,
-}
-
-export enum NotificationType {
-  BudgetWarning = 0,
-  BudgetExceeded = 1,
-  LargeTransaction = 2,
-  MonthlyReport = 3,
-}
-
-export interface Notification {
-  id: string;
-  type: NotificationType;
-  status: NotificationStatus;
-  title: string;
-  message: string;
-  createdAt: string;
-  actionUrl?: string;
-}
-
-// User Profile Type
-export interface UserProfile {
-  id: string;
-  email: string;
-  firstName: string;
-  lastName: string;
-  picture?: string;
-  currency: string;
 }

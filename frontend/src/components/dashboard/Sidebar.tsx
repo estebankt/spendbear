@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import Icon from '@/components/ui/Icon';
 import Logo from '@/components/ui/Logo';
+import NotificationDropdown from './NotificationDropdown';
 import { NAV_ITEMS } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 
@@ -22,9 +23,10 @@ export default function Sidebar({ user }: SidebarProps) {
   const pathname = usePathname();
 
   return (
-    <aside className="flex shrink-0 items-center justify-between border-b bg-surface px-gutter py-2 md:w-52 md:flex-col md:items-stretch md:justify-start md:border-b-0 md:border-r md:p-0">
-      <div className="md:px-4 md:py-4">
+    <aside className="relative flex shrink-0 items-center justify-between border-b bg-surface px-gutter py-2 md:w-52 md:flex-col md:items-stretch md:justify-start md:border-b-0 md:border-r md:p-0">
+      <div className="flex flex-1 items-center justify-between gap-2 pr-2 md:flex-none md:py-3 md:pl-4 md:pr-3">
         <Logo />
+        <NotificationDropdown />
       </div>
 
       <nav aria-label="Main" className="hidden flex-1 space-y-0.5 px-2 md:block">

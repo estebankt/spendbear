@@ -1,6 +1,6 @@
 # Tests
 
-All tests must pass before a merge: both pipelines run them on every pull request. This page describes what exists. It holds no results, because those go out of date: see the latest pipeline run.
+All tests must pass before a merge: both pipelines run them on every pull request, and after a merge if the code differs from what the pull request tested. This page describes what exists. It holds no results, because those go out of date: see the latest pipeline run.
 
 | Tests | Where | What they cover |
 |---|---|---|
@@ -16,7 +16,7 @@ cd backend && dotnet test                          # Needs Docker
 cd frontend && npm run build && npm run test:e2e   # Needs Docker and the .NET SDK, see e2e/README.md
 ```
 
-Integration and API tests start their own PostgreSQL containers.
+Integration and API tests start their own PostgreSQL containers. The API tests share one, in which every test gets its own copy of a ready database (`TestDatabases`).
 
 ## Where the important promises are tested
 

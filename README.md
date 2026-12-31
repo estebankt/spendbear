@@ -85,11 +85,13 @@ App runs at `http://localhost:3000`. See [frontend/README.md](./frontend/README.
 
 Both pipelines live in Azure DevOps (`spendbear` org, `SpendBear` project). Triggers are path-scoped so a change in `backend/` only runs the backend pipeline and vice versa.
 
+After a merge the tests are skipped if the pull request passed them with exactly the same code (`ci/already-tested.sh`). That needs a branch that is up to date with `main`, and a merge commit rather than a squash or rebase. Otherwise they run again. Manual runs always run them. Changes to only documentation start no pipeline.
+
 ### Backend Pipeline (`backend/azure-pipelines.yml`)
 
 | Stage | Trigger | Description |
 |---|---|---|
-| Build & Test | Every push / PR | Compile, unit tests, integration tests (TestContainers) |
+| Build & Test | Every PR and merge | Compile, unit, integration and API tests. After a merge also the package and migration bundles |
 | Migrate Staging | After build on `main` | Run EF Core migration bundles against the staging DB |
 | Deploy Staging | Auto on `main` merge | Deploy container to Azure Web App (staging slot) + smoke test |
 | Migrate Production | Manual (`deployTarget=production`) | Run the same bundles against the production DB |
@@ -99,7 +101,7 @@ Both pipelines live in Azure DevOps (`spendbear` org, `SpendBear` project). Trig
 
 | Stage | Trigger | Description |
 |---|---|---|
-| Build & Validate | Every push / PR | Lint, `tsc --noEmit`, `next build` |
+| Build & Validate | Every PR and merge | Lint, `tsc --noEmit`, `next build`, browser tests |
 | Deploy Staging | Auto on `main` merge | Vercel CLI preview deployment, served at `https://spendbear-staging.vercel.app` |
 | Deploy Production | Manual (`deployTarget=production`) | Vercel CLI `--prod` deployment + smoke test |
 

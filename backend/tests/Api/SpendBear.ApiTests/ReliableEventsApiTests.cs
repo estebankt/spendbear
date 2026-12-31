@@ -161,8 +161,6 @@ public class ReliableEventsApiTests : ApiTestBase
         (await SpentInMonthAsync(category, Today.AddMonths(-2))).Should().Be(40m);
     }
 
-    private string ConnectionString =>
-        Factory.Services.GetRequiredService<IConfiguration>().GetConnectionString("DefaultConnection")!;
 
     private OutboxProcessor Processor =>
         Factory.Services.GetServices<IHostedService>().OfType<OutboxProcessor>().Single();

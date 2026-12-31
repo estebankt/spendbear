@@ -6,16 +6,19 @@ parameters:
     values: [staging, production, none]
 
 trigger:
+  batch: true # Merges during a run wait for it, and are then deployed together
   branches:
     include: [main]
   paths:
-    include: [frontend/**]
+    include: [frontend/**, ci/**]
+    exclude: ['frontend/**/*.md']
 
 pr:
   branches:
     include: [main]
   paths:
-    include: [frontend/**]
+    include: [frontend/**, ci/**]
+    exclude: ['frontend/**/*.md']
 
 variables:
   NODE_VERSION: '22.x'
@@ -26,72 +29,63 @@ stages:
   - stage: Build
     displayName: 'Build & Validate'
     jobs:
+      # One job, because Azure runs one at a time for us and each has to build the app first.
+      # The browser tests use the built app, the real API and a PostgreSQL container. No secrets needed.
       - job: BuildValidate
-        pool:
-          vmImage: ubuntu-latest
-        variables:
-          - group: spendbear-frontend-vars
-        steps:
-          - task: UseNode@1
-            inputs:
-              version: $(NODE_VERSION)
-            displayName: 'Install Node.js'
-
-          - script: npm ci
-            workingDirectory: frontend
-            displayName: 'Install dependencies'
-
-          - script: npm run lint
-            workingDirectory: frontend
-            displayName: 'Lint'
-
-          - script: npm run type-check
-            workingDirectory: frontend
-            displayName: 'Type check'
-
-          - script: npm run build
-            workingDirectory: frontend
-            displayName: 'Build'
-            env:
-              NEXT_PUBLIC_API_URL: $(NEXT_PUBLIC_API_URL)
-              AUTH0_SECRET: $(AUTH0_SECRET)
-              APP_BASE_URL: $(APP_BASE_URL)
-              AUTH0_DOMAIN: $(AUTH0_DOMAIN)
-              AUTH0_CLIENT_ID: $(AUTH0_CLIENT_ID)
-              AUTH0_CLIENT_SECRET: $(AUTH0_CLIENT_SECRET)
-              AUTH0_AUDIENCE: $(AUTH0_AUDIENCE)
-
-      # The built app in a real browser, with the real API and a PostgreSQL container. No secrets needed.
-      - job: BrowserTests
-        displayName: 'Browser tests'
+        displayName: 'Build and test'
         timeoutInMinutes: 20
         pool:
           vmImage: ubuntu-latest
         steps:
+          - checkout: self
+            fetchDepth: 0 # The step below compares the merge with the pull request
+
+          - script: bash ci/already-tested.sh
+            displayName: 'Did the pull request test this already?'
+            env:
+              SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+
           - task: UseNode@1
+            condition: and(succeeded(), ne(variables['alreadyTested'], 'true'))
             inputs:
               version: $(NODE_VERSION)
             displayName: 'Install Node.js'
 
           - task: UseDotNet@2
+            condition: and(succeeded(), ne(variables['alreadyTested'], 'true'))
             inputs:
               version: '10.x'
             displayName: 'Install .NET'
 
-          - script: npm ci && npx playwright install --with-deps chromium
+          - script: npm ci
+            condition: and(succeeded(), ne(variables['alreadyTested'], 'true'))
             workingDirectory: frontend
-            displayName: 'Install dependencies and Chromium'
+            displayName: 'Install dependencies'
+
+          - script: npm run lint
+            condition: and(succeeded(), ne(variables['alreadyTested'], 'true'))
+            workingDirectory: frontend
+            displayName: 'Lint'
+
+          - script: npm run type-check
+            condition: and(succeeded(), ne(variables['alreadyTested'], 'true'))
+            workingDirectory: frontend
+            displayName: 'Type check'
 
           - script: npm run build
+            condition: and(succeeded(), ne(variables['alreadyTested'], 'true'))
             workingDirectory: frontend
             displayName: 'Build'
 
           - script: npm run test:e2e
+            condition: and(succeeded(), ne(variables['alreadyTested'], 'true'))
             workingDirectory: frontend
             displayName: 'Browser tests'
+            env:
+              PLAYWRIGHT_CHANNEL: chrome # Already installed on ubuntu-latest
 
           - task: PublishTestResults@2
-            condition: succeededOrFailed()
+            condition: and(succeededOrFailed(), ne(variables['alreadyTested'], 'true'))
             inputs:
               testResultsFormat: JUnit
               testResultsFiles: 'frontend/test-results/junit.xml'
@@ -114,7 +108,7 @@ stages:
         succeeded(),
         eq(variables['Build.SourceBranch'], 'refs/heads/main'),
         or(
-          eq(variables['Build.Reason'], 'IndividualCI'),
+          in(variables['Build.Reason'], 'IndividualCI', 'BatchedCI'),
           and(
             eq(variables['Build.Reason'], 'Manual'),
             eq('${{ parameters.deployTarget }}', 'staging')

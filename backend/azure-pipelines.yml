@@ -12,12 +12,17 @@ parameters:
       - none
 
 trigger:
+  batch: true # Merges during a run wait for it, and are then deployed together
   branches:
     include:
       - main
   paths:
     include:
       - backend/**
+      - ci/**
+    exclude:
+      - backend/documentation/**
+      - backend/**/*.md
 
 pr:
   branches:
@@ -26,6 +31,10 @@ pr:
   paths:
     include:
       - backend/**
+      - ci/**
+    exclude:
+      - backend/documentation/**
+      - backend/**/*.md
 
 variables:
   DOTNET_VERSION: '10.x'
@@ -47,23 +56,25 @@ stages:
       vmImage: 'ubuntu-latest'
 
     steps:
+    - checkout: self
+      fetchDepth: 0 # The step below compares the merge with the pull request
+
+    - script: bash ci/already-tested.sh
+      displayName: 'Did the pull request test this already?'
+      env:
+        SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+
     - task: UseDotNet@2
       displayName: 'Install .NET $(DOTNET_VERSION)'
       inputs:
         version: $(DOTNET_VERSION)
 
-    - task: DotNetCoreCLI@2
+    # The solution, not each project: that starts dotnet 40 times
+    - script: dotnet restore backend/SpendBear.sln
       displayName: 'Restore'
-      inputs:
-        command: restore
-        projects: 'backend/**/*.csproj'
 
-    - task: DotNetCoreCLI@2
+    - script: dotnet build backend/SpendBear.sln --configuration $(BUILD_CONFIGURATION) --no-restore
       displayName: 'Build'
-      inputs:
-        command: build
-        projects: 'backend/**/*.csproj'
-        arguments: '--configuration $(BUILD_CONFIGURATION) --no-restore'
 
     - script: |
         dotnet test \
@@ -71,10 +82,10 @@ stages:
           --no-build \
           --filter "FullyQualifiedName~Domain|Application|Infrastructure" \
           --logger trx \
-          --collect:"XPlat Code Coverage" \
           --results-directory $(Agent.TempDirectory)/TestResults
       workingDirectory: backend
       displayName: 'Unit Tests'
+      condition: and(succeeded(), ne(variables['alreadyTested'], 'true'))
 
     # These start their own PostgreSQL containers (TestContainers); Docker is preinstalled on ubuntu-latest
     - script: |
@@ -84,6 +95,7 @@ stages:
           --logger trx \
           --results-directory $(Agent.TempDirectory)/TestResults
       displayName: 'Integration Tests'
+      condition: and(succeeded(), ne(variables['alreadyTested'], 'true'))
 
     - script: |
         dotnet test backend/tests/Api/SpendBear.ApiTests \
@@ -92,16 +104,19 @@ stages:
           --logger trx \
           --results-directory $(Agent.TempDirectory)/TestResults
       displayName: 'API Tests'
+      condition: and(succeeded(), ne(variables['alreadyTested'], 'true'))
 
     - task: PublishTestResults@2
       displayName: 'Publish Test Results'
-      condition: always()
+      condition: and(succeededOrFailed(), ne(variables['alreadyTested'], 'true'))
       inputs:
         testResultsFormat: VSTest
         testResultsFiles: '$(Agent.TempDirectory)/TestResults/**/*.trx'
 
+    # Only for deploying, which a pull request never does
     - task: DotNetCoreCLI@2
       displayName: 'Publish API'
+      condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
       inputs:
         command: publish
         publishWebProjects: false
@@ -111,6 +126,7 @@ stages:
 
     - task: PublishBuildArtifacts@1
       displayName: 'Upload api-package artifact'
+      condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
       inputs:
         PathtoPublish: '$(PACKAGE_PATH)'
         ArtifactName: 'api-package'
@@ -120,6 +136,7 @@ stages:
         echo "##vso[task.setvariable variable=PATH]$PATH:$HOME/.dotnet/tools"
         mkdir -p $(Build.ArtifactStagingDirectory)/migrations
       displayName: 'Install EF Core tools'
+      condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
 
     - script: |
         dotnet ef migrations bundle \
@@ -131,6 +148,7 @@ stages:
           --output $(Build.ArtifactStagingDirectory)/migrations/efbundle-identity \
           --force
       displayName: 'Bundle: Identity'
+      condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
 
     - script: |
         dotnet ef migrations bundle \
@@ -142,6 +160,7 @@ stages:
           --output $(Build.ArtifactStagingDirectory)/migrations/efbundle-spending \
           --force
       displayName: 'Bundle: Spending'
+      condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
 
     - script: |
         dotnet ef migrations bundle \
@@ -153,6 +172,7 @@ stages:
           --output $(Build.ArtifactStagingDirectory)/migrations/efbundle-budgets \
           --force
       displayName: 'Bundle: Budgets'
+      condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
 
     - script: |
         dotnet ef migrations bundle \
@@ -164,6 +184,7 @@ stages:
           --output $(Build.ArtifactStagingDirectory)/migrations/efbundle-notifications \
           --force
       displayName: 'Bundle: Notifications'
+      condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
 
     - script: |
         dotnet ef migrations bundle \
@@ -175,6 +196,7 @@ stages:
           --output $(Build.ArtifactStagingDirectory)/migrations/efbundle-analytics \
           --force
       displayName: 'Bundle: Analytics'
+      condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
 
     - script: |
         dotnet ef migrations bundle \
@@ -186,14 +208,17 @@ stages:
           --output $(Build.ArtifactStagingDirectory)/migrations/efbundle-statementimport \
           --force
       displayName: 'Bundle: StatementImport'
+      condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
 
     - script: |
         cp backend/src/Shared/SpendBear.Infrastructure.Core/Outbox/outbox-init.sql \
           $(Build.ArtifactStagingDirectory)/migrations/outbox-init.sql
       displayName: 'Bundle: copy outbox-init.sql'
+      condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
 
     - task: PublishPipelineArtifact@1
       displayName: 'Publish migration bundles'
+      condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
       inputs:
         targetPath: '$(Build.ArtifactStagingDirectory)/migrations'
         artifactName: 'migration-bundles'
@@ -207,7 +232,7 @@ stages:
       succeeded(),
       eq(variables['Build.SourceBranch'], 'refs/heads/main'),
       or(
-        eq(variables['Build.Reason'], 'IndividualCI'),
+        in(variables['Build.Reason'], 'IndividualCI', 'BatchedCI'),
         and(eq(variables['Build.Reason'], 'Manual'), ne('${{ parameters.deployTarget }}', 'none'))
       )
     )
@@ -286,7 +311,7 @@ stages:
       succeeded(),
       eq(variables['Build.SourceBranch'], 'refs/heads/main'),
       or(
-        eq(variables['Build.Reason'], 'IndividualCI'),
+        in(variables['Build.Reason'], 'IndividualCI', 'BatchedCI'),
         and(eq(variables['Build.Reason'], 'Manual'), eq('${{ parameters.deployTarget }}', 'staging'))
       )
     )

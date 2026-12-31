@@ -27,6 +27,8 @@ public abstract class ApiTestBase : IAsyncLifetime
     protected WebApplicationFactory<Program> Factory = null!;
     protected HttpClient Client = null!;
 
+    protected Task StopDatabaseAsync() => _postgresContainer.StopAsync();
+
     protected string ConnectionString => _postgresContainer.GetConnectionString();
 
     public virtual async Task InitializeAsync()

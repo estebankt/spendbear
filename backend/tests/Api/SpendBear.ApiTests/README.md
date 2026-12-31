@@ -17,14 +17,16 @@ These tests verify the **complete HTTP request/response cycle** including:
 
 ### Test Classes
 
-| Test Class | Focus | Tests |
-|------------|-------|-------|
-| `SpendingModuleApiTests` | Spending endpoints | 8 tests - Categories & Transactions CRUD |
-| `BudgetsModuleApiTests` | Budget endpoints | 7 tests - Budgets CRUD + validation |
-| `AnalyticsModuleApiTests` | Analytics endpoints | 4 tests - Monthly summaries + event integration |
-| `EndToEndWorkflowTests` | Cross-module workflows | 5 tests - Event flows across all modules |
-
-**Total:** 24 API tests
+| Test Class | Focus |
+|------------|-------|
+| `SpendingModuleApiTests`, `BudgetsModuleApiTests`, `AnalyticsModuleApiTests` | The endpoints of each module |
+| `TransactionListApiTests` | Pages, totals, search, currencies |
+| `BudgetTrackingApiTests` | Spending, alerts and renewal of budgets |
+| `StatementUploadApiTests` | Statement import, with a stand-in for OpenAI |
+| `ReliableEventsApiTests` | Lost, repeated and failed events |
+| `SecurityApiTests` | Signing in, separate customers, limits, export and deletion |
+| `OperationsApiTests` | Health checks, and which addresses are open |
+| `EndToEndWorkflowTests` | Workflows across modules |
 
 ### Test Base Class
 

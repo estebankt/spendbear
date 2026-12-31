@@ -61,6 +61,51 @@ stages:
               AUTH0_CLIENT_SECRET: $(AUTH0_CLIENT_SECRET)
               AUTH0_AUDIENCE: $(AUTH0_AUDIENCE)
 
+      # The built app in a real browser, with the real API and a PostgreSQL container. No secrets needed.
+      - job: BrowserTests
+        displayName: 'Browser tests'
+        timeoutInMinutes: 20
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - task: UseNode@1
+            inputs:
+              version: $(NODE_VERSION)
+            displayName: 'Install Node.js'
+
+          - task: UseDotNet@2
+            inputs:
+              version: '10.x'
+            displayName: 'Install .NET'
+
+          - script: npm ci && npx playwright install --with-deps chromium
+            workingDirectory: frontend
+            displayName: 'Install dependencies and Chromium'
+
+          - script: npm run build
+            workingDirectory: frontend
+            displayName: 'Build'
+
+          - script: npm run test:e2e
+            workingDirectory: frontend
+            displayName: 'Browser tests'
+
+          - task: PublishTestResults@2
+            condition: succeededOrFailed()
+            inputs:
+              testResultsFormat: JUnit
+              testResultsFiles: 'frontend/test-results/junit.xml'
+              testRunTitle: 'Browser tests'
+            displayName: 'Publish test results'
+
+          # Screenshots and recordings of what failed. Open a trace.zip with "npx playwright show-trace"
+          - task: PublishPipelineArtifact@1
+            condition: failed()
+            inputs:
+              targetPath: 'frontend/test-results'
+              artifactName: 'browser-test-failures-$(System.JobAttempt)'
+            displayName: 'Publish failures'
+
   - stage: DeployStaging
     displayName: 'Deploy → Staging'
     dependsOn: Build

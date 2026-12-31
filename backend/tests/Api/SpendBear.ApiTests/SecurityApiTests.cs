@@ -81,6 +81,28 @@ public class SecurityApiTests : ApiTestBase
     }
 
     [Fact]
+    public async Task Register_ManyTimesAtOnce_MakesOneAccount()
+    {
+        var ana = SignIn("auth0|ana", "ana@example.com");
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => RegisterAsync(ana)));
+
+        responses.Should().OnlyContain(response => response.StatusCode == HttpStatusCode.OK);
+        var ids = await Task.WhenAll(responses.Select(response => response.Content.ReadAsStringAsync()));
+        ids.Distinct().Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task Register_WithTheAddressOfAnotherLogin_IsRefused()
+    {
+        await CustomerAsync("ana");
+
+        var response = await RegisterAsync(SignIn("google|ana", "ana@example.com"));
+
+        (await ErrorCodeAsync(response)).Should().Be("User.EmailNotUnique");
+    }
+
+    [Fact]
     public async Task Categories_OfSomeoneElse_CannotBeUsed()
     {
         var ana = await CustomerAsync("ana");
@@ -103,6 +125,54 @@ public class SecurityApiTests : ApiTestBase
         var bensBudget = await ben.PostAsJsonAsync("/api/budgets", Budget(bensCategory));
         var movedBudget = await ben.PutAsJsonAsync($"/api/budgets/{await IdAsync(bensBudget)}", Budget(anasCategory));
         (await ErrorCodeAsync(movedBudget)).Should().Be("Category.NotAvailable");
+    }
+
+    [Fact]
+    public async Task DataOfSomeoneElse_CannotBeSeenOrChanged()
+    {
+        var ana = await CustomerAsync("ana");
+        var ben = await CustomerAsync("ben");
+        var category = await CreateCategoryAsync(ana, "Ana's");
+        var bensCategory = await CreateCategoryAsync(ben, "Ben's");
+        var budget = await IdAsync(await ana.PostAsJsonAsync("/api/budgets", Budget(category)));
+        var transaction = await IdAsync(await ana.PostAsJsonAsync("/api/spending/transactions", Transaction(category, 500)));
+        var anaId = (await ana.GetFromJsonAsync<JsonElement>("/api/identity/me")).GetProperty("id").GetGuid();
+        await AddStatementAsync(anaId);
+        await WaitUntilAsync(async () => (await StoredRowsAsync(anaId))["notifications.\"Notifications\""] > 0 && await PendingEventsAsync() == 0);
+
+        var now = DateTime.UtcNow;
+        string[] lists =
+        [
+            "/api/spending/transactions", "/api/spending/categories", "/api/budgets", "/api/notifications",
+            "/api/statement-import", $"/api/analytics/summary/monthly?year={now.Year}&month={now.Month}"
+        ];
+        async Task<string[]> ReadAsync(HttpClient client) => await Task.WhenAll(lists.Select(url => client.GetStringAsync(url)));
+        var before = await ReadAsync(ana);
+        var statement = JsonDocument.Parse(before[4]).RootElement[0].GetProperty("id").GetGuid();
+        var alert = JsonDocument.Parse(before[3]).RootElement.GetProperty("items")[0].GetProperty("id").GetGuid();
+        var row = (await ana.GetFromJsonAsync<JsonElement>($"/api/statement-import/{statement}"))
+            .GetProperty("parsedTransactions")[0].GetProperty("id").GetGuid();
+
+        HttpResponseMessage[] attempts =
+        [
+            await ben.PutAsJsonAsync($"/api/spending/transactions/{transaction}", Transaction(bensCategory)),
+            await ben.DeleteAsync($"/api/spending/transactions/{transaction}"),
+            await ben.PutAsJsonAsync($"/api/budgets/{budget}", Budget(bensCategory)),
+            await ben.DeleteAsync($"/api/budgets/{budget}"),
+            await ben.PutAsync($"/api/notifications/{alert}/read", null),
+            await ben.GetAsync($"/api/statement-import/{statement}"),
+            await ben.PutAsJsonAsync($"/api/statement-import/{statement}/transactions",
+                new { updates = new[] { new { parsedTransactionId = row, description = "Changed" } } }),
+            await ben.PostAsync($"/api/statement-import/{statement}/confirm", null),
+            await ben.PostAsync($"/api/statement-import/{statement}/retry", null),
+            await ben.PostAsync($"/api/statement-import/{statement}/cancel", null)
+        ];
+
+        attempts.Should().OnlyContain(response => (int)response.StatusCode >= 400 && (int)response.StatusCode < 500);
+        (await ReadAsync(ana)).Should().Equal(before);
+        var bens = string.Concat(await ReadAsync(ben)) + string.Concat(await Task.WhenAll(attempts.Select(r => r.Content.ReadAsStringAsync())));
+        foreach (var id in new[] { category, budget, transaction, statement, alert, row })
+            bens.Should().NotContain(id.ToString());
     }
 
     [Fact]

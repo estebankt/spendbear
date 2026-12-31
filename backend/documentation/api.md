@@ -688,7 +688,13 @@ ws.send(JSON.stringify({
 
 ### Health Check
 `GET /health`
-- Returns: `{ "status": "healthy", "timestamp": "2026-02-06T..." }`
+- Returns: `{ "status": "healthy", "timestamp": "2026-02-06T..." }` while the process runs
+
+`GET /health/ready`
+- 200 when the database can be reached, otherwise 503
+
+`GET /health/events`
+- 200 when no event failed or is stuck, otherwise 503
 
 ### OpenAPI/Swagger (Scalar)
 - UI: `http://localhost:5109/scalar`

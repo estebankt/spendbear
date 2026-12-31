@@ -60,19 +60,4 @@ public static class DatabaseExtensions
 
         return services;
     }
-
-    /// <summary>
-    /// Configures database with health checks.
-    /// </summary>
-    public static IServiceCollection AddDatabaseHealthChecks<TContext>(
-        this IServiceCollection services)
-        where TContext : DbContext
-    {
-        services.AddHealthChecks()
-            .AddDbContextCheck<TContext>(
-                name: $"{typeof(TContext).Name}-health",
-                tags: new[] { "database", "ready" });
-
-        return services;
-    }
 }

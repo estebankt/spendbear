@@ -128,7 +128,7 @@ The table is created at startup by `OutboxTableInitializer.EnsureOutboxTableAsyn
 ### Failed events
 
 `/health/events` answers 503 when an event was given up on or is stuck. Point an uptime monitor at it.
-`/health` stays separate because deployments depend on it.
+It is separate from `/health/ready` because deployments depend on that one.
 
 To run failed events again, fix the cause shown in `last_error`, then:
 

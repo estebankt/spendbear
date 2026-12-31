@@ -2,8 +2,11 @@
 
 import Button from '@/components/ui/Button';
 import StateMessage from '@/components/ui/StateMessage';
+import { useReportError } from '@/lib/hooks/use-report-error';
 
-export default function RootError({ reset }: { error: Error; reset: () => void }) {
+export default function RootError({ error, reset }: { error: Error; reset: () => void }) {
+  useReportError(error);
+
   return (
     <main data-density="compact" className="grid min-h-dvh place-items-center">
       <StateMessage

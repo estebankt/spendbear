@@ -14,6 +14,14 @@ export class InvalidResponseError extends Error {
   name = 'InvalidResponseError';
 }
 
+/** Sends an error in the browser to our own logs. The address goes without its query, which can hold a search. */
+export function reportError(error: Error): void {
+  const report = { page: window.location.pathname, message: `${error.name}: ${error.message}`, stack: error.stack };
+  apiClient.post('/client-errors', report).catch(() => {
+    // Signed out or offline. There is nobody to tell
+  });
+}
+
 /** Checks a response before the app uses it. */
 export function parseResponse<T extends z.ZodType>(schema: T, data: unknown): z.infer<T> {
   const result = schema.safeParse(data);
@@ -21,8 +29,10 @@ export function parseResponse<T extends z.ZodType>(schema: T, data: unknown): z.
 
   // Where it went wrong, but not the values: those are the customer's finances
   const issues = result.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.code}`);
-  console.error('[API] Unexpected response', issues.slice(0, 5));
-  throw new InvalidResponseError('Unexpected response');
+  const error = new InvalidResponseError(`Unexpected response: ${issues.slice(0, 5).join(', ')}`);
+  console.error('[API]', error.message);
+  reportError(error);
+  throw error;
 }
 
 const status = (error: unknown) => (axios.isAxiosError(error) ? error.response?.status : undefined);

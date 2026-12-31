@@ -49,7 +49,7 @@ Authentication is fully delegated to Auth0 (JWT Bearer). The backend resolves an
 **CI/CD Pipeline** (`azure-pipelines.yml`)
 - Five-stage pipeline: Build & Test → Migrate Staging → Deploy Staging → Migrate Production → Deploy Production
 - EF Core migration bundles are compiled at build time and executed as a separate stage before deployment — migrations never run on app startup in non-development environments
-- Smoke tests (`/health`) gate each deployment stage
+- Smoke tests (`/health/ready`) gate each deployment stage
 - Production deploys require explicit manual trigger (`deployTarget: production`)
 
 **API Documentation**

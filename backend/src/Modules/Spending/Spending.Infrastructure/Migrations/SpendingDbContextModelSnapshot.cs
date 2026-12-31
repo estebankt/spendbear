@@ -17,7 +17,7 @@ namespace Spending.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.0")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -143,6 +143,8 @@ namespace Spending.Infrastructure.Migrations
                     b.HasIndex("ImportId", "ImportRow")
                         .IsUnique()
                         .HasFilter("\"ImportId\" IS NOT NULL");
+
+                    b.HasIndex("UserId", "Date");
 
                     b.ToTable("Transactions", "spending");
                 });

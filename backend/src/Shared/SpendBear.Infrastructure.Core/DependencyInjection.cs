@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using SpendBear.Infrastructure.Core.Data;
 using SpendBear.Infrastructure.Core.Events;
 using SpendBear.Infrastructure.Core.Outbox;
 using SpendBear.SharedKernel;
@@ -17,7 +18,9 @@ public static class DependencyInjection
         services.Configure<OutboxProcessorOptions>(configuration.GetSection("Outbox"));
         services.AddHostedService<OutboxProcessor>();
         services.AddScoped<IUserEventStore, UserEventStore>();
-        services.AddHealthChecks().AddCheck<OutboxHealthCheck>("events", tags: ["events"]);
+        services.AddHealthChecks()
+            .AddCheck<OutboxHealthCheck>("events", tags: ["events"], timeout: TimeSpan.FromSeconds(10))
+            .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"], timeout: TimeSpan.FromSeconds(10));
 
         return services;
     }

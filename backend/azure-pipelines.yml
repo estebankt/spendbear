@@ -327,7 +327,7 @@ stages:
               echo "Waiting for app to start..."
               sleep 30
               for i in 1 2 3; do
-                if curl -sf https://$(STAGING_APP_NAME).azurewebsites.net/health; then
+                if curl -sf https://$(STAGING_APP_NAME).azurewebsites.net/health/ready; then
                   echo "✅ Staging smoke test passed"
                   exit 0
                 fi
@@ -464,7 +464,7 @@ stages:
           - script: |
               sleep 30
               for i in 1 2 3; do
-                if curl -sf https://$(PRODUCTION_APP_NAME).azurewebsites.net/health; then
+                if curl -sf https://$(PRODUCTION_APP_NAME).azurewebsites.net/health/ready; then
                   echo "✅ Production smoke test passed"
                   exit 0
                 fi

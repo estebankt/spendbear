@@ -147,21 +147,8 @@ public class EndToEndWorkflowTests : ApiTestBase
             await Task.Delay(200); // Small delay between transactions
         }
 
-        // Wait for all outbox events to process
-        await Task.Delay(2000);
-
         // Assert - Verify analytics aggregated all transactions
-        var year = DateTime.UtcNow.Year;
-        var month = DateTime.UtcNow.Month;
-        var analyticsResponse = await Client.GetAsync($"/api/analytics/summary/monthly?year={year}&month={month}");
-
-        analyticsResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-
-        var analytics = await analyticsResponse.Content.ReadFromJsonAsync<AnalyticsDto>();
-        analytics.Should().NotBeNull();
-
-        var expectedTotal = amounts.Sum();
-        analytics!.TotalExpense.Should().BeGreaterThanOrEqualTo(expectedTotal);
+        await WaitForSpendingAsync(category!.Id, amounts.Sum());
     }
 
     [Fact]
@@ -184,7 +171,7 @@ public class EndToEndWorkflowTests : ApiTestBase
         var createResponse = await Client.PostAsJsonAsync("/api/spending/transactions", createRequest);
         var transaction = await createResponse.Content.ReadFromJsonAsync<TransactionDto>();
 
-        await Task.Delay(500);
+        await WaitForSpendingAsync(category.Id, 50.00m);
 
         // Act - Update transaction amount
         var updateRequest = new
@@ -198,19 +185,22 @@ public class EndToEndWorkflowTests : ApiTestBase
         };
         await Client.PutAsJsonAsync($"/api/spending/transactions/{transaction!.Id}", updateRequest);
 
-        // Wait for TransactionUpdatedEvent → Analytics
-        await Task.Delay(1000);
+        // Assert - The new amount replaces the old one
+        await WaitForSpendingAsync(category.Id, 75.00m);
+    }
 
-        // Assert - Analytics should reflect updated amount
-        var year = DateTime.UtcNow.Year;
-        var month = DateTime.UtcNow.Month;
-        var analyticsResponse = await Client.GetAsync($"/api/analytics/summary/monthly?year={year}&month={month}");
-
-        analyticsResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-
-        var analytics = await analyticsResponse.Content.ReadFromJsonAsync<AnalyticsDto>();
-        analytics.Should().NotBeNull();
-        // Analytics should show updated total (not the old $50)
+    /// <summary>The totals follow in the background.</summary>
+    private async Task WaitForSpendingAsync(Guid categoryId, decimal expected)
+    {
+        var url = $"/api/analytics/summary/monthly?year={DateTime.UtcNow.Year}&month={DateTime.UtcNow.Month}";
+        decimal? spent = null;
+        for (var i = 0; i < 75 && spent != expected; i++)
+        {
+            await Task.Delay(200);
+            var summary = await Client.GetFromJsonAsync<AnalyticsDto>(url);
+            spent = summary?.SpendingByCategory?.GetValueOrDefault(categoryId);
+        }
+        spent.Should().Be(expected);
     }
 
     // DTOs for deserialization

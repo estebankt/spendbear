@@ -61,6 +61,25 @@ public class StatementUploadApiTests : ApiTestBase
         (await TextAsync(upload)).Should().BeNull();
     }
 
+    [Fact]
+    public async Task DeletingACategory_MovesTheRowsOfAnOpenImport()
+    {
+        async Task<Guid> Category(string name) => Id(await (await _client.PostAsJsonAsync(
+            "/api/spending/categories", new { name })).Content.ReadFromJsonAsync<JsonElement>());
+        var old = await Category("Old");
+        var replacement = await Category("New");
+        var upload = await UploadAndWaitAsync("COFFEE 4.50", [Row(5, "Coffee", 4.50m)]);
+        var row = Id(upload.GetProperty("parsedTransactions")[0]);
+        (await UpdateAsync(upload, new { parsedTransactionId = row, newCategoryId = old })).EnsureSuccessStatusCode();
+
+        (await _client.DeleteAsync($"/api/spending/categories/{old}?moveTo={replacement}")).EnsureSuccessStatusCode();
+        await UntilAsync(async () => (await _client.GetFromJsonAsync<JsonElement>($"/api/statement-import/{Id(upload)}"))
+            .GetProperty("parsedTransactions")[0].GetProperty("effectiveCategoryId").GetGuid() == replacement);
+
+        (await ConfirmAsync(upload)).EnsureSuccessStatusCode();
+        (await LedgerAsync(1))[0].GetProperty("categoryId").GetGuid().Should().Be(replacement);
+    }
+
     [Theory]
     [InlineData(null, "StatementImport.PdfHasNoText")]
     [InlineData("damaged", "StatementImport.PdfExtractionFailed")]

@@ -23,55 +23,28 @@ public sealed class CreateCategoryHandler
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        // Validate that user is not trying to create a category with system category name
-        var isSystemCategory = await _categoryRepository.IsSystemCategoryNameAsync(
-            command.Name,
-            cancellationToken);
-
-        if (isSystemCategory)
-        {
-            return Result.Failure<CategoryDto>(new Error(
-                "CreateCategory.SystemCategoryExists",
-                $"A system category named '{command.Name}' already exists. Please choose a different name."));
-        }
-
-        // Check if user already has a category with this name
-        var existingCategory = await _categoryRepository.GetByNameAsync(
-            command.Name,
-            userId,
-            cancellationToken);
-
-        if (existingCategory != null && !existingCategory.IsSystemCategory)
-        {
-            return Result.Failure<CategoryDto>(new Error(
-                "CreateCategory.DuplicateName",
-                $"You already have a category named '{command.Name}'."));
-        }
-
-        // Create Category entity
-        var categoryResult = Category.Create(
-            command.Name,
-            command.Description,
-            userId
-        );
-
+        var categoryResult = Category.Create(command.Name, command.Description, userId, command.Icon, command.Color);
         if (categoryResult.IsFailure)
             return Result.Failure<CategoryDto>(categoryResult.Error);
 
-        // Add to repository
-        await _categoryRepository.AddAsync(categoryResult.Value, cancellationToken);
+        if (await _categoryRepository.IsNameTakenAsync(command.Name, userId, cancellationToken: cancellationToken))
+            return Result.Failure<CategoryDto>(CategoryNameErrors.Taken(command.Name));
 
-        // Save changes
+        if (await _categoryRepository.CountForUserAsync(userId, cancellationToken) >= Category.MaxPerUser)
+        {
+            return Result.Failure<CategoryDto>(new Error(
+                "Category.TooMany",
+                $"You can have up to {Category.MaxPerUser} categories of your own. Delete one first."));
+        }
+
+        await _categoryRepository.AddAsync(categoryResult.Value, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        // Map to DTO
-        var dto = new CategoryDto(
-            categoryResult.Value.Id,
-            categoryResult.Value.Name,
-            categoryResult.Value.Description,
-            categoryResult.Value.IsSystemCategory
-        );
-
-        return Result.Success(dto);
+        return Result.Success(CategoryDto.FromEntity(categoryResult.Value));
     }
+}
+
+public static class CategoryNameErrors
+{
+    public static Error Taken(string name) => new("Category.DuplicateName", $"There is already a category named '{name.Trim()}'.");
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { AnimatePresence } from 'motion/react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { createTransactionSchema, type CreateTransactionInput } from '@/lib/api/schemas';
@@ -20,7 +21,13 @@ interface TransactionFormDialogProps {
 export default function TransactionFormDialog({ open, onOpenChange, transaction }: TransactionFormDialogProps) {
   // Mounted only while open, so each time starts with the right values. Don't use react-hook-form's
   // `reset` for that: with React's compiler on, the form then ignores what the customer types.
-  return open ? <TransactionForm transaction={transaction} onClose={() => onOpenChange(false)} /> : null;
+  return (
+    <AnimatePresence>
+      {open && (
+        <TransactionForm key={transaction?.id ?? 'new'} transaction={transaction} onClose={() => onOpenChange(false)} />
+      )}
+    </AnimatePresence>
+  );
 }
 
 function TransactionForm({ transaction, onClose }: { transaction: ApiTransaction | null; onClose: () => void }) {
@@ -42,10 +49,11 @@ function TransactionForm({ transaction, onClose }: { transaction: ApiTransaction
           currency: 'USD',
           date: toInputDateTime(transaction.date),
           description: transaction.description,
+          notes: transaction.notes ?? '',
           categoryId: transaction.categoryId,
           type: transaction.type as CreateTransactionInput['type'],
         }
-      : { amount: 0, currency: 'USD', date: nowForInput(), description: '', categoryId: '', type: 'Expense' },
+      : { amount: 0, currency: 'USD', date: nowForInput(), description: '', notes: '', categoryId: '', type: 'Expense' },
   });
 
   const onSubmit = (data: CreateTransactionInput) => {
@@ -122,6 +130,10 @@ function TransactionForm({ transaction, onClose }: { transaction: ApiTransaction
 
           <Field label="Date" error={errors.date?.message}>
             <input type="datetime-local" {...register('date')} className="field" />
+          </Field>
+
+          <Field label="Notes" hint="(optional)" error={errors.notes?.message}>
+            <textarea rows={2} {...register('notes')} className="field h-auto py-2" />
           </Field>
         </div>
 

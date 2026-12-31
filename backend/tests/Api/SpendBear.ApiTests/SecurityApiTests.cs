@@ -25,6 +25,7 @@ public class SecurityApiTests : ApiTestBase
     private static readonly SymmetricSecurityKey Key = new(Encoding.UTF8.GetBytes("a-key-that-only-exists-in-these-tests"));
 
     private readonly FakeVerifiedEmails _emails = new();
+    private readonly FakeLogins _logins = new();
     private WebApplicationFactory<Program> _app = null!;
 
     public override async Task InitializeAsync()
@@ -37,6 +38,7 @@ public class SecurityApiTests : ApiTestBase
             builder.ConfigureTestServices(services =>
             {
                 services.AddSingleton<IVerifiedEmailProvider>(_emails);
+                services.AddSingleton<ILoginRemover>(_logins);
                 services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
                 {
                     options.Authority = null;
@@ -125,6 +127,17 @@ public class SecurityApiTests : ApiTestBase
         var bensBudget = await ben.PostAsJsonAsync("/api/budgets", Budget(bensCategory));
         var movedBudget = await ben.PutAsJsonAsync($"/api/budgets/{await IdAsync(bensBudget)}", Budget(anasCategory));
         (await ErrorCodeAsync(movedBudget)).Should().Be("Category.NotAvailable");
+
+        var renamed = await ben.PutAsJsonAsync($"/api/spending/categories/{anasCategory}", new { name = "Ben was here" });
+        (await ErrorCodeAsync(renamed)).Should().Be("Category.NotAvailable");
+        var deleted = await ben.DeleteAsync($"/api/spending/categories/{anasCategory}?moveTo={bensCategory}");
+        (await ErrorCodeAsync(deleted)).Should().Be("Category.NotAvailable");
+        var movedToAnas = await ben.DeleteAsync($"/api/spending/categories/{bensCategory}?moveTo={anasCategory}");
+        (await ErrorCodeAsync(movedToAnas)).Should().Be("Category.InvalidReplacement");
+
+        var anasBudget = await IdAsync(await ana.PostAsJsonAsync("/api/budgets", Budget(anasCategory)));
+        (await ErrorCodeAsync(await ben.PutAsJsonAsync($"/api/budgets/{anasBudget}/paused", new { isPaused = true })))
+            .Should().Be("Budget.NotFound");
     }
 
     [Fact]
@@ -195,6 +208,7 @@ public class SecurityApiTests : ApiTestBase
         foreach (var customer in new[] { ana, ben })
         {
             var category = await CreateCategoryAsync(customer, "Food");
+            (await customer.PutAsJsonAsync("/api/notifications/preferences", Preferences())).EnsureSuccessStatusCode();
             // Over the limit, so that there is an alert to delete too
             (await customer.PostAsJsonAsync("/api/budgets", Budget(category))).EnsureSuccessStatusCode();
             (await customer.PostAsJsonAsync("/api/spending/transactions", Transaction(category, 500))).EnsureSuccessStatusCode();
@@ -217,14 +231,60 @@ public class SecurityApiTests : ApiTestBase
         export.GetProperty("categories").GetArrayLength().Should().Be(1);
         export.GetProperty("statementImports").GetArrayLength().Should().Be(1);
         export.GetProperty("notifications").GetArrayLength().Should().BeGreaterThan(0);
+        export.GetProperty("alertPreferences").GetArrayLength().Should().Be(1);
         export.GetRawText().Should().NotContain("ben@example.com");
 
         (await ana.DeleteAsync("/api/identity/me")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        _logins.Removed.Should().Equal("auth0|ana");
 
         (await StoredRowsAsync(anaId)).Should().OnlyContain(table => table.Value == 0);
         (await StoredRowsAsync(benId)).Should().BeEquivalentTo(bensRows);
         (await ana.GetAsync("/api/identity/me")).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await RegisterAsync(ana)).StatusCode.Should().Be(HttpStatusCode.OK, "a deleted customer can start again");
+    }
+
+    [Fact]
+    public async Task Delete_WhenAuth0Fails_CanBeRepeated()
+    {
+        var ana = await CustomerAsync("ana");
+        _logins.Fails = true;
+
+        var response = await ana.DeleteAsync("/api/identity/me");
+
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString().Should().Be("User.LoginNotRemoved");
+        _logins.Fails = false;
+        (await ana.DeleteAsync("/api/identity/me")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        _logins.Removed.Should().Equal("auth0|ana");
+    }
+
+    [Fact]
+    public async Task Alerts_FollowThePreferences()
+    {
+        var ana = await CustomerAsync("ana");
+        var defaults = await ana.GetFromJsonAsync<JsonElement>("/api/notifications/preferences");
+        defaults.GetProperty("nearLimit").GetBoolean().Should().BeTrue();
+        defaults.GetProperty("overLimit").GetBoolean().Should().BeTrue();
+        defaults.GetProperty("defaultWarningPercent").GetDecimal().Should().Be(80);
+        (await ErrorCodeAsync(await ana.PutAsJsonAsync("/api/notifications/preferences", Preferences(percent: 0))))
+            .Should().Be("AlertPreferences.InvalidPercent");
+
+        // Two quick changes can both be the first
+        await Task.WhenAll(Enumerable.Range(0, 5).Select(async _ =>
+            (await ana.PutAsJsonAsync("/api/notifications/preferences", Preferences(nearLimit: false))).EnsureSuccessStatusCode()));
+        var category = await CreateCategoryAsync(ana, "Food");
+        (await ana.PostAsJsonAsync("/api/budgets", Budget(category))).EnsureSuccessStatusCode();
+        (await ana.PostAsJsonAsync("/api/spending/transactions", Transaction(category, 85))).EnsureSuccessStatusCode();
+        await WaitUntilAsync(async () => await PendingEventsAsync() == 0);
+        (await ana.PostAsJsonAsync("/api/spending/transactions", Transaction(category, 85))).EnsureSuccessStatusCode();
+
+        JsonElement alerts = default;
+        await WaitUntilAsync(async () =>
+        {
+            alerts = (await ana.GetFromJsonAsync<JsonElement>("/api/notifications")).GetProperty("items");
+            return alerts.GetArrayLength() > 0 && await PendingEventsAsync() == 0;
+        });
+        alerts.EnumerateArray().Select(a => a.GetProperty("type").GetString()).Should().Equal("BudgetExceeded");
     }
 
     [Fact]
@@ -309,6 +369,11 @@ public class SecurityApiTests : ApiTestBase
     private static object Transaction(Guid categoryId, decimal amount = 5) => new
     {
         amount, currency = "USD", date = DateTime.UtcNow.Date, description = "Lunch", categoryId, type = "Expense"
+    };
+
+    private static object Preferences(bool nearLimit = true, decimal percent = 75) => new
+    {
+        nearLimit, overLimit = true, defaultWarningPercent = percent
     };
 
     private static object Budget(Guid categoryId) => new
@@ -404,5 +469,19 @@ public class SecurityApiTests : ApiTestBase
             => Task.FromResult(ByToken.GetValueOrDefault(accessToken) is { } email
                 ? Result.Success(email)
                 : Result.Failure<string>(IdentityErrors.EmailNotVerified));
+    }
+
+    private sealed class FakeLogins : ILoginRemover
+    {
+        public bool Fails { get; set; }
+        public List<string> Removed { get; } = [];
+
+        public Task<Result> RemoveAsync(string auth0UserId, CancellationToken cancellationToken = default)
+        {
+            if (Fails)
+                return Task.FromResult(Result.Failure(IdentityErrors.LoginNotRemoved));
+            Removed.Add(auth0UserId);
+            return Task.FromResult(Result.Success());
+        }
     }
 }

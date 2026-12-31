@@ -1,3 +1,4 @@
+import { AnimatePresence } from 'motion/react';
 import { LedgerTable } from '@/components/ledger/LedgerTable';
 import Card from '@/components/ui/Card';
 import IconButton from '@/components/ui/IconButton';
@@ -7,6 +8,8 @@ import TransactionRow from './TransactionRow';
 
 interface TransactionListProps {
   transactions: Transaction[];
+  /** Changes with the filters and the page. Rows only fade when one is added or removed */
+  listKey: string;
   pageNumber?: number;
   totalPages?: number;
   totalCount: number;
@@ -16,6 +19,7 @@ interface TransactionListProps {
 
 export default function TransactionList({
   transactions,
+  listKey,
   pageNumber = 1,
   totalPages = 1,
   totalCount,
@@ -32,9 +36,11 @@ export default function TransactionList({
         />
       ) : (
         <LedgerTable actions>
-          {transactions.map((transaction) => (
-            <TransactionRow key={transaction.id} transaction={transaction} onEdit={onEdit} />
-          ))}
+          <AnimatePresence key={listKey} initial={false}>
+            {transactions.map((transaction) => (
+              <TransactionRow key={transaction.id} transaction={transaction} onEdit={onEdit} />
+            ))}
+          </AnimatePresence>
         </LedgerTable>
       )}
 

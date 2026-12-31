@@ -1,12 +1,22 @@
 # SpendBear Frontend - Product Requirements Document
 
+**How to read this:** ✅ done, 🟡 partly done, ❌ missing, – not measured or not decided in this code. Notes in *italics* say what differs. Items without a mark, such as the performance targets, have not been checked. Checked against the code on 2026-12-31; update the marks in the pull request that changes them.
+
 ## Executive Summary
 
-SpendBear Frontend is a modern, responsive web application that provides users with an intuitive interface to track expenses, manage budgets, and visualize spending patterns. Built with Next.js 15 and TypeScript, it serves as the primary consumer interface for the SpendBear personal finance management system.
+SpendBear Frontend is a modern, responsive web application that provides users with an intuitive interface to track expenses, manage budgets, and visualize spending patterns. Built with Next.js 16 and TypeScript, it serves as the primary consumer interface for the SpendBear personal finance management system.
 
 ## Vision Statement
 
 Deliver a fast, intuitive, and delightful expense tracking experience that makes financial discipline feel effortless. Users should be able to log a transaction in under 2 seconds and gain instant insight into their financial health.
+
+## Principles
+
+1. **Speed first**: adding a transaction takes seconds, and animations never make anyone wait
+2. **Phones first**: easy to reach with a thumb, and large enough to touch
+3. **The essentials first**: details when asked for
+4. **Instant feedback**: loading and success are always visible
+5. **Forgiving**: mistakes are easy to correct, and errors say what to do next
 
 ## Target Users
 
@@ -24,6 +34,9 @@ Deliver a fast, intuitive, and delightful expense tracking experience that makes
 | Dashboard load (cached) | < 500ms | P0 |
 | Time to Interactive (TTI) | < 3.8s | P1 |
 | First Contentful Paint (FCP) | < 1.8s | P1 |
+| Largest Contentful Paint (LCP) | < 2.5s | P1 |
+| Cumulative Layout Shift (CLS) | < 0.1 | P1 |
+| Total Blocking Time (TBT) | < 200ms | P1 |
 | Lighthouse Performance | > 90 | P1 |
 | Initial JS bundle | < 100kB | P2 |
 
@@ -39,24 +52,22 @@ Deliver a fast, intuitive, and delightful expense tracking experience that makes
 **So that** I don't need to remember another password
 
 **Acceptance Criteria:**
-- [ ] Auth0 login redirects 
-- [ ] First-time users are registered in backend via `POST /api/identity/register`
-- [ ] Auth state persists across browser sessions
-- [ ] Loading spinner shows during authentication check
-- [ ] Failed auth displays user-friendly error message
-- [ ] Protected routes redirect unauthenticated users to login
-
+- ✅ Auth0 login redirects
+- ✅ First-time users are registered in backend via `POST /api/identity/register`
+- ✅ Auth state persists across browser sessions
+- ✅ Loading spinner shows during authentication check. *A placeholder of the page instead of a spinner*
+- ✅ Failed auth displays user-friendly error message
+- ✅ Protected routes redirect unauthenticated users to login
 #### US-02: Session Management
 **As an** authenticated user  
 **I want to** stay logged in until I explicitly log out  
 **So that** I don't need to re-authenticate frequently
 
 **Acceptance Criteria:**
-- [ ] JWT tokens refresh automatically before expiry
-- [ ] 401 API responses trigger re-authentication flow
-- [ ] Logout clears all local state and redirects to landing
-- [ ] User profile loaded via `GET /api/identity/me` on auth
-
+- ❌ JWT tokens refresh automatically before expiry. *Without the offline_access scope there is no refresh token. The app asks to sign in again*
+- ✅ 401 API responses trigger re-authentication flow. *With a message and a link, so nothing typed is lost*
+- ✅ Logout clears all local state and redirects to landing. *The chosen theme stays*
+- ✅ User profile loaded via `GET /api/identity/me` on auth
 ---
 
 ### Epic 2: Transaction Management
@@ -67,15 +78,14 @@ Deliver a fast, intuitive, and delightful expense tracking experience that makes
 **So that** I maintain accurate financial records
 
 **Acceptance Criteria:**
-- [ ] Transaction form accessible via FAB (mobile) or header button (desktop)
-- [ ] Amount input auto-focuses with number pad on mobile
-- [ ] Categories fetched from `GET /api/spending/categories`
-- [ ] Form validates: amount > 0, category required, date not future
-- [ ] Submit calls `POST /api/spending/transactions`
-- [ ] Success toast with transaction summary
-- [ ] Form resets after successful submission
-- [ ] Dashboard updates immediately (optimistic update)
-
+- ✅ Transaction form accessible via FAB (mobile) or header button (desktop). *A header button on both*
+- 🟡 Amount input auto-focuses with number pad on mobile. *Number pad yes, but the field is not focused by itself*
+- ✅ Categories fetched from `GET /api/spending/categories`
+- ✅ Form validates: amount > 0, category required, date not future
+- ✅ Submit calls `POST /api/spending/transactions`
+- 🟡 Success toast with transaction summary. *The message has no summary*
+- ✅ Form resets after successful submission. *It closes, and opens empty*
+- 🟡 Dashboard updates immediately (optimistic update). *It reloads right away and again seconds later*
 **API Contract:**
 ```json
 POST /api/spending/transactions
@@ -85,7 +95,7 @@ POST /api/spending/transactions
   "date": "2024-12-01T10:30:00Z",
   "description": "Lunch at cafe",
   "categoryId": "uuid-here",
-  "type": 1  // 0=Income, 1=Expense
+  "type": "Expense"
 }
 ```
 
@@ -95,25 +105,23 @@ POST /api/spending/transactions
 **So that** I can review and verify my spending
 
 **Acceptance Criteria:**
-- [ ] Paginated list via `GET /api/spending/transactions`
-- [ ] Infinite scroll or "Load more" pagination
-- [ ] Filter by: date range, category, type (income/expense)
-- [ ] Sort by date (default: newest first)
-- [ ] Click transaction to view/edit details
-- [ ] Empty state when no transactions match filters
-
+- ✅ Paginated list via `GET /api/spending/transactions`
+- ✅ Infinite scroll or "Load more" pagination. *Pages of 50*
+- ✅ Filter by: date range, category, type (income/expense). *And search*
+- 🟡 Sort by date (default: newest first). *Always newest first*
+- ✅ Click transaction to view/edit details. *With the edit button of the row*
+- ✅ Empty state when no transactions match filters
 #### US-05: Edit/Delete Transaction
 **As a** user  
 **I want to** modify or remove incorrect transactions  
 **So that** my records stay accurate
 
 **Acceptance Criteria:**
-- [ ] Edit form pre-populates with existing values
-- [ ] Update via `PUT /api/spending/transactions/{id}`
-- [ ] Delete via `DELETE /api/spending/transactions/{id}`
-- [ ] Confirmation dialog before delete
-- [ ] Related budget recalculates after changes
-
+- ✅ Edit form pre-populates with existing values
+- ✅ Update via `PUT /api/spending/transactions/{id}`
+- ✅ Delete via `DELETE /api/spending/transactions/{id}`
+- ✅ Confirmation dialog before delete
+- ✅ Related budget recalculates after changes
 ---
 
 ### Epic 3: Budget Management
@@ -124,12 +132,11 @@ POST /api/spending/transactions
 **So that** I can control my expenses
 
 **Acceptance Criteria:**
-- [ ] Budget form with: name, amount, period, category (optional), warning threshold
-- [ ] Period options: Monthly (default), Weekly, Custom
-- [ ] Category dropdown (null = global budget)
-- [ ] Submit via `POST /api/budgets`
-- [ ] New budget appears immediately in list
-
+- ✅ Budget form with: name, amount, period, category (optional), warning threshold. *Up to five alert levels*
+- 🟡 Period options: Monthly (default), Weekly, Custom. *Also daily and yearly, but no custom periods*
+- ✅ Category dropdown (null = global budget)
+- ✅ Submit via `POST /api/budgets`
+- ✅ New budget appears immediately in list
 **API Contract:**
 ```json
 POST /api/budgets
@@ -137,10 +144,10 @@ POST /api/budgets
   "name": "Food Budget",
   "amount": 500.00,
   "currency": "USD",
-  "period": 0,  // 0=Monthly, 1=Weekly, 2=Custom
+  "period": "Monthly",
   "startDate": "2024-12-01T00:00:00Z",
   "categoryId": "uuid-or-null",
-  "warningThreshold": 80
+  "alertLevels": [50, 80]
 }
 ```
 
@@ -150,23 +157,21 @@ POST /api/budgets
 **So that** I know when to slow down spending
 
 **Acceptance Criteria:**
-- [ ] Budget cards show: name, spent/limit, progress bar, remaining amount
-- [ ] Progress bar color: green (<50%), yellow (50-80%), red (>80%)
-- [ ] Days remaining in current period displayed
-- [ ] Fetch via `GET /api/budgets?activeOnly=true`
-- [ ] Auto-refresh every 30 seconds for near real-time updates
-
+- ✅ Budget cards show: name, spent/limit, progress bar, remaining amount
+- ✅ Progress bar color: green (<50%), yellow (50-80%), red (>80%). *Yellow from the budget's highest alert level, red over the limit*
+- ❌ Days remaining in current period displayed
+- ✅ Fetch via `GET /api/budgets?activeOnly=true`
+- 🟡 Auto-refresh every 30 seconds for near real-time updates. *After every change in the app, not on a timer*
 #### US-08: Edit/Delete Budget
 **As a** user  
 **I want to** adjust or remove budgets  
 **So that** my budgets reflect changing priorities
 
 **Acceptance Criteria:**
-- [ ] Edit via `PUT /api/budgets/{id}`
-- [ ] Delete via `DELETE /api/budgets/{id}`
-- [ ] Cannot delete budget with active period (show warning)
-- [ ] Changes reflect immediately in dashboard
-
+- ✅ Edit via `PUT /api/budgets/{id}`
+- ✅ Delete via `DELETE /api/budgets/{id}`
+- 🟡 Cannot delete budget with active period (show warning). *Shows a warning, then allows it*
+- ✅ Changes reflect immediately in dashboard
 ---
 
 ### Epic 4: Dashboard & Analytics
@@ -177,23 +182,21 @@ POST /api/budgets
 **So that** I understand my current financial health
 
 **Acceptance Criteria:**
-- [ ] Total spending this month (from `GET /api/analytics/summary/monthly`)
-- [ ] Comparison to previous month (percentage change)
-- [ ] Top 3 active budgets with progress
-- [ ] Recent 5 transactions
-- [ ] Quick action buttons: Add Transaction, View All, Manage Budgets
-
+- ✅ Total spending this month (from `GET /api/analytics/summary/monthly`)
+- 🟡 Comparison to previous month (percentage change). *On the Analytics page, not on the dashboard*
+- ✅ Top 3 active budgets with progress
+- ✅ Recent 5 transactions
+- ✅ Quick action buttons: Add Transaction, View All, Manage Budgets
 #### US-10: Spending by Category
 **As a** user  
 **I want to** see spending breakdown by category  
 **So that** I can identify where my money goes
 
 **Acceptance Criteria:**
-- [ ] Pie/donut chart of spending by category
-- [ ] Data from `spendingByCategory` in monthly summary
-- [ ] Click category slice to filter transactions
-- [ ] Category legend with amounts and percentages
-
+- ✅ Pie/donut chart of spending by category. *Bars, which are easier to compare*
+- ✅ Data from `spendingByCategory` in monthly summary. *On Analytics for any dates*
+- ✅ Click category slice to filter transactions. *On the Analytics page*
+- ✅ Category legend with amounts and percentages
 ---
 
 ### Epic 5: Categories
@@ -204,21 +207,19 @@ POST /api/budgets
 **So that** I can categorize my transactions properly
 
 **Acceptance Criteria:**
-- [ ] List shows system categories (read-only) and user categories
-- [ ] System categories marked distinctly
-- [ ] Categories sorted: system first, then user, alphabetically
-
+- 🟡 List shows system categories (read-only) and user categories. *Settings lists the own ones, forms list all*
+- 🟡 System categories marked distinctly. *Only the own ones can be changed, in Settings*
+- ✅ Categories sorted: system first, then user, alphabetically
 #### US-12: Create Custom Category
 **As a** user  
 **I want to** create my own categories  
 **So that** tracking reflects my lifestyle
 
 **Acceptance Criteria:**
-- [ ] Form: name (required), description (optional)
-- [ ] Validation: name unique, not matching system categories
-- [ ] Submit via `POST /api/spending/categories`
-- [ ] New category available immediately in dropdowns
-
+- 🟡 Form: name (required), description (optional). *Name, icon and color. No description*
+- ✅ Validation: name unique, not matching system categories
+- ✅ Submit via `POST /api/spending/categories`
+- ✅ New category available immediately in dropdowns
 ---
 
 ### Epic 6: Notifications
@@ -229,12 +230,11 @@ POST /api/budgets
 **So that** I'm warned before overspending
 
 **Acceptance Criteria:**
-- [ ] Notification bell in header with unread count
-- [ ] Fetch via `GET /api/notifications?unreadOnly=true`
-- [ ] Types: BudgetWarning, BudgetExceeded
-- [ ] Click to mark read via `PUT /api/notifications/{id}/read`
-- [ ] Link to related budget from notification
-
+- ✅ Notification bell in header with unread count
+- ✅ Fetch via `GET /api/notifications?unreadOnly=true`. *The list also has the ones already read*
+- ✅ Types: BudgetWarning, BudgetExceeded
+- ✅ Click to mark read via `PUT /api/notifications/{id}/read`
+- ❌ Link to related budget from notification
 ---
 
 ## Non-Functional Requirements
@@ -276,7 +276,7 @@ POST /api/budgets
 ### Constraints
 - MVP is English-only (i18n planned for Phase 2)
 - No offline support in MVP (PWA for Phase 3)
-- Single currency per user (multi-currency display only)
+- US dollars only
 
 ### Assumptions
 - Users have reliable internet connectivity
@@ -287,13 +287,13 @@ POST /api/budgets
 
 ## Out of Scope (MVP)
 
-- Bank account integration / CSV import
+- Bank account integration / CSV import (importing PDF statements exists since)
 - Receipt photo upload
-- Dark mode
+- ~~Dark mode~~ exists since
 - Collaborative/shared budgets
 - Investment or cryptocurrency tracking
-- Push notifications (email only via backend)
-- Data export
+- Push notifications (alerts are only in the app for now)
+- ~~Data export~~ exists since
 
 ---
 
@@ -302,3 +302,4 @@ POST /api/budgets
 | Version | Date | Changes |
 |---------|------|---------|
 | 1.0 | 2024-12-01 | Initial frontend PRD |
+| 1.1 | 2026-12-31 | Every item marked as done, partly done or missing |

@@ -16,6 +16,9 @@ public static class ServiceCollectionExtensions
         services.AddHttpClient<IVerifiedEmailProvider, Auth0VerifiedEmailProvider>(
             client => client.Timeout = TimeSpan.FromSeconds(8));
 
+        services.AddHttpClient<ILoginRemover, Auth0LoginRemover>(
+            client => client.Timeout = TimeSpan.FromSeconds(8));
+
         // Cross-module read service
         services.AddScoped<IUserContactService, UserContactService>();
 

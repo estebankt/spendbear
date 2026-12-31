@@ -21,6 +21,10 @@ public sealed class NotificationsUserDataStore : IUserDataStore
                 .Where(n => n.UserId == userId)
                 .OrderBy(n => n.CreatedAt)
                 .Select(n => new { n.Id, n.Type, n.Title, n.Message, n.CreatedAt, n.ReadAt })
+                .ToListAsync(cancellationToken),
+            ["alertPreferences"] = await _context.AlertPreferences.AsNoTracking()
+                .Where(p => p.UserId == userId)
+                .Select(p => new { p.NearLimit, p.OverLimit, p.DefaultWarningPercent })
                 .ToListAsync(cancellationToken)
         };
     }
@@ -29,5 +33,6 @@ public sealed class NotificationsUserDataStore : IUserDataStore
     public async Task DeleteAsync(Guid userId, CancellationToken cancellationToken)
     {
         await _context.Notifications.Where(n => n.UserId == userId).ExecuteDeleteAsync(cancellationToken);
+        await _context.AlertPreferences.Where(p => p.UserId == userId).ExecuteDeleteAsync(cancellationToken);
     }
 }

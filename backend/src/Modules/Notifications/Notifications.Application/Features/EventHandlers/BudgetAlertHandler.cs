@@ -7,20 +7,23 @@ using Notifications.Domain.Repositories;
 namespace Notifications.Application.Features.EventHandlers;
 
 /// <summary>
-/// Shows an alert in the app and emails it. Safe to repeat for the same event.
+/// Shows an alert in the app and emails it, unless the customer turned that kind off. Safe to repeat for the same event.
 /// </summary>
 public abstract class BudgetAlertHandler
 {
     private readonly INotificationRepository _notificationRepository;
+    private readonly IAlertPreferencesRepository _preferences;
     private readonly IEmailService _emailService;
     private readonly INotificationsUnitOfWork _unitOfWork;
 
     protected BudgetAlertHandler(
         INotificationRepository notificationRepository,
+        IAlertPreferencesRepository preferences,
         IEmailService emailService,
         INotificationsUnitOfWork unitOfWork)
     {
         _notificationRepository = notificationRepository;
+        _preferences = preferences;
         _emailService = emailService;
         _unitOfWork = unitOfWork;
     }
@@ -39,6 +42,9 @@ public abstract class BudgetAlertHandler
 
         if (notification is null)
         {
+            if (!(await _preferences.GetAsync(userId, cancellationToken)).Wants(type))
+                return;
+
             var result = Notification.Create(
                 userId,
                 type,

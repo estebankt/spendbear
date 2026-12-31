@@ -1,5 +1,7 @@
 'use client';
 
+import { AnimatePresence } from 'motion/react';
+import * as m from 'motion/react-m';
 import { createContext, useContext, useState } from 'react';
 import StatementImportDialog from '@/components/dashboard/transactions/StatementImportDialog';
 import Button from '@/components/ui/Button';
@@ -36,15 +38,16 @@ export default function ImportProvider({ children }: { children: React.ReactNode
   return (
     <ImportContext.Provider value={open}>
       {children}
-      {dialog ? (
-        <StatementImportDialog initialId={dialog.id} onClose={() => setDialog(null)} />
-      ) : (
-        <div role="status" className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] right-4 z-30 w-[calc(100vw-2rem)] max-w-sm space-y-2 md:bottom-4">
-          {shown.map((item) => (
+      <AnimatePresence>
+        {dialog && <StatementImportDialog initialId={dialog.id} onClose={() => setDialog(null)} />}
+      </AnimatePresence>
+      <div role="status" className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] right-4 z-30 w-[calc(100vw-2rem)] max-w-sm space-y-2 md:bottom-4">
+        <AnimatePresence>
+          {!dialog && shown.map((item) => (
             <ImportNotice key={item.id} item={item} onOpen={() => open(item.id)} onDismiss={() => forget(item.id)} />
           ))}
-        </div>
-      )}
+        </AnimatePresence>
+      </div>
     </ImportContext.Provider>
   );
 }
@@ -80,10 +83,15 @@ function ImportNotice({ item, onOpen, onDismiss }: ImportNoticeProps) {
 
 function Notice({ icon, text, children }: { icon: React.ReactNode; text: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-2.5 rounded-card border border-control bg-surface py-2 pl-3 pr-2 text-[13px] text-ink">
+    <m.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: 8 }}
+      className="flex items-center gap-2.5 rounded-card border border-control bg-surface py-2 pl-3 pr-2 text-[13px] text-ink"
+    >
       {icon}
       <p className="min-w-0 flex-1">{text}</p>
       {children}
-    </div>
+    </m.div>
   );
 }

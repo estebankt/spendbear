@@ -39,7 +39,8 @@ public sealed class CreateTransactionHandler
             command.Description,
             command.CategoryId,
             userId,
-            command.Type
+            command.Type,
+            command.Notes
         );
 
         if (transactionResult.IsFailure)
@@ -54,17 +55,6 @@ public sealed class CreateTransactionHandler
         // Save changes
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        // Map to DTO
-        var dto = new TransactionDto(
-            transactionResult.Value.Id,
-            transactionResult.Value.Amount.Amount,
-            transactionResult.Value.Amount.Currency,
-            transactionResult.Value.Date,
-            transactionResult.Value.Description,
-            transactionResult.Value.CategoryId,
-            transactionResult.Value.Type
-        );
-
-        return Result.Success(dto);
+        return Result.Success(TransactionDto.FromEntity(transactionResult.Value));
     }
 }

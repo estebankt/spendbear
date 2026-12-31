@@ -84,6 +84,9 @@ public class TransactionRepository : BaseRepository<Transaction>, ITransactionRe
         return query;
     }
 
+    public Task<List<Transaction>> GetByCategoryAsync(Guid userId, Guid categoryId, CancellationToken cancellationToken = default)
+        => _context.Set<Transaction>().Where(t => t.UserId == userId && t.CategoryId == categoryId).ToListAsync(cancellationToken);
+
     public Task<bool> ImportExistsAsync(Guid importId, CancellationToken cancellationToken = default)
     {
         return _context.Set<Transaction>().AnyAsync(t => t.ImportId == importId, cancellationToken);

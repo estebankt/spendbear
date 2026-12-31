@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Icon from '@/components/ui/Icon';
 import Logo from '@/components/ui/Logo';
 import NotificationDropdown from './NotificationDropdown';
+import { useCurrentUser } from '@/lib/hooks/use-identity';
 import { NAV_ITEMS } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 
@@ -21,6 +22,8 @@ const LOGOUT = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-contro
 /** Full sidebar from 768px. Below that, a slim top bar; navigation moves to MobileNav. */
 export default function Sidebar({ user }: SidebarProps) {
   const pathname = usePathname();
+  const { data: account } = useCurrentUser();
+  const name = account ? `${account.firstName} ${account.lastName}`.trim() : user.name;
 
   return (
     <aside className="relative flex shrink-0 items-center justify-between border-b bg-surface px-gutter py-2 md:w-52 md:flex-col md:items-stretch md:justify-start md:border-b-0 md:border-r md:p-0">
@@ -56,12 +59,12 @@ export default function Sidebar({ user }: SidebarProps) {
           <img src={user.picture} alt="" className="h-7 w-7 rounded-full" />
         ) : (
           <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-full bg-sunken text-xs font-semibold text-ink">
-            {user.name?.charAt(0) || 'U'}
+            {name?.charAt(0) || 'U'}
           </span>
         )}
         <div className="hidden min-w-0 flex-1 md:block">
-          <p className="truncate text-xs font-medium text-ink">{user.name || 'User'}</p>
-          {user.email && user.email !== user.name && (
+          <p className="truncate text-xs font-medium text-ink">{name || 'User'}</p>
+          {user.email && user.email !== name && (
             <p className="truncate text-xs text-muted">{user.email}</p>
           )}
         </div>

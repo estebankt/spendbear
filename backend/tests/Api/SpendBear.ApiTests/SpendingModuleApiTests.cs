@@ -36,6 +36,51 @@ public class SpendingModuleApiTests : ApiTestBase
     }
 
     [Fact]
+    public async Task Category_CanBeChanged_WithinTheRules()
+    {
+        async Task<HttpResponseMessage> Create(string name, string? icon = null, string? color = null) =>
+            await Client.PostAsJsonAsync("/api/spending/categories", new { name, icon, color });
+
+        var bees = await (await Create("Beekeeping", "pets", "olive")).Content.ReadFromJsonAsync<CategoryResponse>();
+        var url = $"/api/spending/categories/{bees!.Id}";
+        await Create("Climbing");
+
+        foreach (var (name, icon, color) in new[]
+                 {
+                     ("climbing", "pets", "olive"), // Taken, in lower case
+                     ("GROCERIES", "pets", "olive"), // Taken by a system category
+                     (" ", "pets", "olive"),
+                     ("Bees", "<script>", "olive"),
+                     ("Bees", "pets", "#ff0000")
+                 })
+        {
+            (await Client.PutAsJsonAsync(url, new { name, icon, color })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await Create(name, icon, color)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        }
+
+        // Its own name in other letters is fine
+        (await Client.PutAsJsonAsync(url, new { name = " beekeeping ", icon = "work", color = "teal" }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var categories = await Client.GetFromJsonAsync<List<System.Text.Json.JsonElement>>("/api/spending/categories");
+        var changed = categories!.Single(c => c.GetProperty("id").GetGuid() == bees.Id);
+        changed.GetProperty("name").GetString().Should().Be("beekeeping");
+        changed.GetProperty("icon").GetString().Should().Be("work");
+        changed.GetProperty("color").GetString().Should().Be("teal");
+
+        var system = categories!.First(c => c.GetProperty("isSystemCategory").GetBoolean()).GetProperty("id").GetGuid();
+        (await Client.PutAsJsonAsync($"/api/spending/categories/{system}", new { name = "Mine" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Client.DeleteAsync($"/api/spending/categories/{system}?moveTo={bees.Id}")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        // The development test user starts with a few
+        for (var i = categories!.Count(c => !c.GetProperty("isSystemCategory").GetBoolean()); i < 50; i++)
+            (await Create($"Category {i}")).StatusCode.Should().Be(HttpStatusCode.Created);
+        var refused = await Create("One too many");
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await refused.Content.ReadAsStringAsync()).Should().Contain("Category.TooMany");
+    }
+
+    [Fact]
     public async Task GetCategories_AfterCreatingCategory_ReturnsCategories()
     {
         // Arrange - Create a category first

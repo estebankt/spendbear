@@ -139,10 +139,29 @@ public class TransactionListApiTests : ApiTestBase
 
         response.Content.Headers.ContentType!.MediaType.Should().Be("text/csv");
         var lines = (await response.Content.ReadAsStringAsync()).Trim().Split("\r\n");
-        lines[0].Should().Be("Date,Description,Category,Type,Amount,Currency");
+        lines[0].Should().Be("Date,Description,Category,Type,Amount,Currency,Notes");
         lines.Should().HaveCount(3);
-        lines.Should().Contain(l => l.StartsWith("2026-12-05,\"Coffee, \"\"large\"\"\",") && l.EndsWith(",Expense,-4.50,USD"));
-        lines.Should().Contain(l => l.StartsWith("2026-12-05,'=1+1,") && l.EndsWith(",Income,2.00,USD"));
+        lines.Should().Contain(l => l.StartsWith("2026-12-05,\"Coffee, \"\"large\"\"\",") && l.EndsWith(",Expense,-4.50,USD,"));
+        lines.Should().Contain(l => l.StartsWith("2026-12-05,'=1+1,") && l.EndsWith(",Income,2.00,USD,"));
+    }
+
+    [Fact]
+    public async Task Notes_AreSaved_ListedAndExported()
+    {
+        var body = new { amount = 3m, currency = "USD", date = "2026-12-05T00:00:00Z", description = "Lunch", categoryId = _categoryId, type = "Expense" };
+        async Task<HttpResponseMessage> Put(Guid id, string? notes) => await _client.PutAsJsonAsync($"{Url}/{id}",
+            new { body.amount, body.currency, body.date, body.description, body.categoryId, body.type, notes });
+
+        var created = await _client.PostAsJsonAsync(Url, body);
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        (await Put(id, "With Ana, split")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        (await ListAsync("search=Lunch")).GetProperty("items")[0].GetProperty("notes").GetString().Should().Be("With Ana, split");
+        (await _client.GetStringAsync($"{Url}/export")).Should().Contain(",USD,\"With Ana, split\"");
+
+        (await Put(id, new string('x', 1001))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Put(id, " ")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ListAsync("search=Lunch")).GetProperty("items")[0].GetProperty("notes").ValueKind.Should().Be(JsonValueKind.Null);
     }
 
     private static IEnumerable<string> Descriptions(JsonElement page)

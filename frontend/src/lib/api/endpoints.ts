@@ -3,6 +3,7 @@ import {
   budgetSchema,
   categorySchema,
   monthlySummarySchema,
+  alertPreferencesSchema,
   notificationPageSchema,
   rangeSummarySchema,
   statementUploadSchema,
@@ -15,6 +16,7 @@ import type {
   ApiBudget,
   ApiCategory,
   ApiMonthlySummary,
+  ApiAlertPreferences,
   ApiNotificationPage,
   ApiRangeSummary,
   ApiStatementUpload,
@@ -33,8 +35,9 @@ import type {
   UpdateTransactionInput,
   CreateBudgetInput,
   UpdateBudgetInput,
-  CreateCategoryInput,
+  CategoryInput,
   RegisterUserInput,
+  UpdateProfileInput,
 } from './schemas';
 
 export const identityApi = {
@@ -48,6 +51,12 @@ export const identityApi = {
   exportData: async (): Promise<Blob> => {
     const { data } = await apiClient.get('/identity/me/export', { responseType: 'blob', timeout: 60000 });
     return data;
+  },
+  update: async (input: UpdateProfileInput): Promise<void> => {
+    await apiClient.put('/identity/me', input);
+  },
+  sendPasswordReset: async (): Promise<void> => {
+    await apiClient.post('/account/password-reset');
   },
   deleteAccount: async (): Promise<void> => {
     await apiClient.delete('/identity/me', { timeout: 60000 });
@@ -81,9 +90,16 @@ export const categoryApi = {
     const { data } = await apiClient.get('/categories');
     return parseResponse(categorySchema.array(), data);
   },
-  create: async (input: CreateCategoryInput): Promise<ApiCategory> => {
+  create: async (input: CategoryInput): Promise<ApiCategory> => {
     const { data } = await apiClient.post('/categories', input);
     return parseResponse(categorySchema, data);
+  },
+  update: async (id: string, input: CategoryInput): Promise<void> => {
+    await apiClient.put(`/categories/${id}`, input);
+  },
+  /** `moveTo` is the category that takes over its transactions and budgets. */
+  delete: async (id: string, moveTo: string): Promise<void> => {
+    await apiClient.delete(`/categories/${id}`, { params: { moveTo } });
   },
 };
 
@@ -98,6 +114,9 @@ export const budgetApi = {
   },
   update: async (id: string, input: UpdateBudgetInput): Promise<void> => {
     await apiClient.put(`/budgets/${id}`, input);
+  },
+  setPaused: async (id: string, isPaused: boolean): Promise<void> => {
+    await apiClient.put(`/budgets/${id}/paused`, { isPaused });
   },
   delete: async (id: string): Promise<void> => {
     await apiClient.delete(`/budgets/${id}`);
@@ -118,6 +137,13 @@ export const analyticsApi = {
 };
 
 export const notificationApi = {
+  preferences: async (): Promise<ApiAlertPreferences> => {
+    const { data } = await apiClient.get('/notifications/preferences');
+    return parseResponse(alertPreferencesSchema, data);
+  },
+  savePreferences: async (input: ApiAlertPreferences): Promise<void> => {
+    await apiClient.put('/notifications/preferences', input);
+  },
   list: async (params?: NotificationListParams): Promise<ApiNotificationPage> => {
     const { data } = await apiClient.get('/notifications', { params });
     return parseResponse(notificationPageSchema, data);

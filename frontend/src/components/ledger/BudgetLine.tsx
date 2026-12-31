@@ -6,16 +6,16 @@ import Meter from '@/components/ui/Meter';
 type BudgetLineProps = {
   budget: Pick<
     CategoryBudget,
-    'name' | 'category' | 'period' | 'icon' | 'color' | 'spent' | 'budgeted' | 'remaining' | 'percentageUsed' | 'isOverBudget' | 'isNearLimit'
+    'name' | 'category' | 'period' | 'icon' | 'color' | 'spent' | 'budgeted' | 'remaining' | 'percentageUsed' | 'isOverBudget' | 'isNearLimit' | 'isPaused'
   >;
   actions?: React.ReactNode;
 };
 
 /** One budget: what was spent, the limit, and how close it is. Shared by the app and the landing page. */
 export default function BudgetLine({ budget, actions }: BudgetLineProps) {
-  const { name, category, period, icon, color, spent, budgeted, remaining, percentageUsed, isOverBudget, isNearLimit } = budget;
-  const tone = isOverBudget ? 'negative' : isNearLimit ? 'warning' : 'positive';
-  const text = { negative: 'text-negative', warning: 'text-warning', positive: 'text-muted' }[tone];
+  const { name, category, period, icon, color, spent, budgeted, remaining, percentageUsed, isOverBudget, isNearLimit, isPaused } = budget;
+  const tone = isPaused ? 'muted' : isOverBudget ? 'negative' : isNearLimit ? 'warning' : 'positive';
+  const text = { negative: 'text-negative', warning: 'text-warning', positive: 'text-muted', muted: 'text-muted' }[tone];
 
   return (
     <div className="px-card py-2.5">
@@ -34,10 +34,11 @@ export default function BudgetLine({ budget, actions }: BudgetLineProps) {
       </div>
       <Meter value={percentageUsed} tone={tone} className="mt-1.5" />
       <p className={cn('mt-1 flex justify-between gap-4 text-xs', text)}>
-        <span className={cn(tone !== 'positive' && 'font-medium')}>
+        <span className={cn((tone === 'negative' || tone === 'warning') && 'font-medium')}>
+          {isPaused && 'Paused, '}
           {isOverBudget
-            ? `Over by ${formatCurrency(Math.abs(remaining))}`
-            : `${isNearLimit ? 'Near limit, ' : ''}${formatCurrency(remaining)} left`}
+            ? `${isPaused ? 'over' : 'Over'} by ${formatCurrency(Math.abs(remaining))}`
+            : `${isNearLimit && !isPaused ? 'Near limit, ' : ''}${formatCurrency(remaining)} left`}
         </span>
         <span>{Math.floor(percentageUsed)}%</span>
       </p>

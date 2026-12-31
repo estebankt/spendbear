@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Spending.Application.Features.Categories.CreateCategory;
+using Spending.Application.Features.Categories.DeleteCategory;
 using Spending.Application.Features.Categories.GetCategories;
+using Spending.Application.Features.Categories.UpdateCategory;
 using System.Security.Claims;
 using SpendBear.SharedKernel.Extensions;
 
@@ -17,13 +19,19 @@ public class CategoriesController : ControllerBase
 {
     private readonly CreateCategoryHandler _createCategoryHandler;
     private readonly GetCategoriesHandler _getCategoriesHandler;
+    private readonly UpdateCategoryHandler _updateCategoryHandler;
+    private readonly DeleteCategoryHandler _deleteCategoryHandler;
 
     public CategoriesController(
         CreateCategoryHandler createCategoryHandler,
-        GetCategoriesHandler getCategoriesHandler)
+        GetCategoriesHandler getCategoriesHandler,
+        UpdateCategoryHandler updateCategoryHandler,
+        DeleteCategoryHandler deleteCategoryHandler)
     {
         _createCategoryHandler = createCategoryHandler;
         _getCategoriesHandler = getCategoriesHandler;
+        _updateCategoryHandler = updateCategoryHandler;
+        _deleteCategoryHandler = deleteCategoryHandler;
     }
 
     /// <summary>
@@ -45,12 +53,7 @@ public class CategoriesController : ControllerBase
         if (userId == null)
             return Unauthorized(new { Error = "User ID not found in token" });
 
-        var command = new CreateCategoryCommand(request.Name, request.Description);
-
-        // Validate
-        var validationResult = CreateCategoryValidator.Validate(command);
-        if (validationResult.IsFailure)
-            return BadRequest(validationResult.Error);
+        var command = new CreateCategoryCommand(request.Name, request.Description, request.Icon, request.Color);
 
         var result = await _createCategoryHandler.Handle(command, userId.Value);
 
@@ -90,6 +93,45 @@ public class CategoriesController : ControllerBase
 
         return Ok(result.Value);
     }
+
+    /// <summary>
+    /// Change one of your own categories. Transactions and budgets that use it keep it
+    /// </summary>
+    /// <response code="200">The changed category</response>
+    /// <response code="400">Invalid data, a name that is taken, or not one of your own categories</response>
+    /// <response code="401">Missing or invalid authentication token</response>
+    [HttpPut("{id}")]
+    public async Task<IActionResult> UpdateCategory(Guid id, [FromBody] UpdateCategoryRequest request)
+    {
+        var userId = User.GetUserId();
+        if (userId == null)
+            return Unauthorized(new { Error = "User ID not found in token" });
+
+        var result = await _updateCategoryHandler.Handle(
+            new UpdateCategoryCommand(id, request.Name, request.Description, request.Icon, request.Color), userId.Value);
+
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+    }
+
+    /// <summary>
+    /// Delete one of your own categories
+    /// </summary>
+    /// <param name="id">Category to delete</param>
+    /// <param name="moveTo">Category that takes over its transactions, budgets and open imports</param>
+    /// <response code="204">Category deleted. Budgets follow within seconds</response>
+    /// <response code="400">Not one of your own categories, or no usable category to move to</response>
+    /// <response code="401">Missing or invalid authentication token</response>
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> DeleteCategory(Guid id, [FromQuery] Guid moveTo)
+    {
+        var userId = User.GetUserId();
+        if (userId == null)
+            return Unauthorized(new { Error = "User ID not found in token" });
+
+        var result = await _deleteCategoryHandler.Handle(new DeleteCategoryCommand(id, moveTo), userId.Value);
+
+        return result.IsSuccess ? NoContent() : BadRequest(result.Error);
+    }
 }
 
 /// <summary>
@@ -97,4 +139,11 @@ public class CategoriesController : ControllerBase
 /// </summary>
 /// <param name="Name">Category name (must be unique and not conflict with system categories)</param>
 /// <param name="Description">Optional category description</param>
-public record CreateCategoryRequest(string Name, string? Description);
+/// <param name="Icon">Optional name of a Material Symbol, such as "coffee"</param>
+/// <param name="Color">Optional: clay, steel, olive, mauve, teal, green or gray</param>
+public record CreateCategoryRequest(string Name, string? Description, string? Icon = null, string? Color = null);
+
+/// <summary>
+/// Request to change a personal category. Whatever is left out is removed
+/// </summary>
+public record UpdateCategoryRequest(string Name, string? Description, string? Icon = null, string? Color = null);

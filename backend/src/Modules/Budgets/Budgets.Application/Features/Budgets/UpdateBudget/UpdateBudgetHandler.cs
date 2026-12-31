@@ -57,7 +57,7 @@ public sealed class UpdateBudgetHandler
             command.Period,
             command.StartDate ?? budget.StartDate,
             command.CategoryId,
-            command.WarningThreshold
+            command.AlertLevels ?? [command.WarningThreshold]
         );
         if (updateResult.IsFailure)
             return Result.Failure<BudgetDto>(updateResult.Error);

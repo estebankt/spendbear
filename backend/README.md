@@ -7,7 +7,7 @@ A personal finance management API built to demonstrate production-grade backend 
 ## Architecture & Design Decisions
 
 **Modular Monolith over Microservices**
-The system is decomposed into six bounded contexts (Identity, Spending, Budgets, Analytics, Notifications, StatementImport), each with strict layer separation (Domain → Application → Infrastructure → Api). Modules communicate exclusively via domain events — no direct project references across module boundaries. This enforces the same decoupling discipline as microservices without the operational overhead of distributed systems at this stage.
+The system is decomposed into six bounded contexts (Identity, Spending, Budgets, Analytics, Notifications, StatementImport), each with strict layer separation (Domain → Application → Infrastructure → Api). Modules communicate via domain events and a few shared interfaces. Another module's `Domain` project is referenced only for its event types. This enforces the same decoupling discipline as microservices without the operational overhead of distributed systems at this stage.
 
 **CQRS without MediatR**
 Commands and queries are organized into vertical feature slices (`Application/Features/{FeatureName}/`). Handlers are registered directly with the DI container. MediatR was deliberately excluded to keep the dispatch path explicit and avoid pipeline magic that obscures behavior during debugging.
@@ -42,7 +42,7 @@ Authentication is fully delegated to Auth0 (JWT Bearer). The backend resolves an
 ## Engineering Standards
 
 **Testing**
-- Unit tests cover domain invariants, value objects, and application handlers for all six modules
+- Unit tests cover domain invariants, value objects, and application handlers. Identity is covered by the API tests
 - Integration tests use TestContainers (PostgreSQL) via `WebApplicationFactory` — no mocks for database interactions
 - API-level tests exercise full vertical slices including outbox event processing
 
@@ -84,6 +84,9 @@ In development, Auth0 validation is bypassed by `DevelopmentAuthMiddleware`. All
 | [Architecture](./documentation/architecture.md) | Detailed module boundaries, event flow, and data access patterns |
 | [API Reference](./documentation/api.md) | Endpoint specs, request/response shapes, error codes |
 | [Azure Deployment Guide](./documentation/AZURE_DEPLOYMENT_GUIDE.md) | Infrastructure setup, pipeline variables, environment configuration |
-| [Project Status](./documentation/PROJECT_STATUS.md) | Implementation progress by module |
+| [Status](./documentation/PROJECT_STATUS.md) | What is ready, what is missing before launch, and what comes later |
 | [Outbox Pattern](./documentation/OUTBOX_PATTERN_SUMMARY.md) | Event delivery design and failure handling |
-| Module Summaries | [Spending](./documentation/SPENDING_MODULE_SUMMARY.md) · [Budgets](./documentation/BUDGETS_MODULE_SUMMARY.md) · [Notifications](./documentation/NOTIFICATIONS_MODULE_SUMMARY.md) · [Analytics](./documentation/ANALYTICS_MODULE_SUMMARY.md) · [StatementImport](./documentation/STATEMENT_IMPORT_MODULE_SUMMARY.md) |
+| [Modules](./documentation/MODULES.md) | What each module does, and its rules |
+| [Requirements](./documentation/PRD.md) | Every requirement, marked as done, partly done or missing |
+| [Tests](./documentation/TEST_STATUS.md) | What is tested where, and how to run it |
+| [Operations](./documentation/OPERATIONS.md) | Alerts, undoing a release, restoring the database |

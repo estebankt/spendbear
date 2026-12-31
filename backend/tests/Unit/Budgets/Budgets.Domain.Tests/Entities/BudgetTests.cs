@@ -402,4 +402,57 @@ public class BudgetTests
         result.IsFailure.Should().BeTrue();
         budget.Amount.Should().Be(100m);
     }
+
+    [Fact]
+    public void UpdateSpent_WithSeveralLevels_ShouldReportEachOnce()
+    {
+        var budget = Budget.Create("Budget", 100m, "USD", BudgetPeriod.Monthly, DateTime.UtcNow, Guid.NewGuid(), null, 90m, 50m, 75m).Value;
+        budget.AlertLevels.Should().Equal(50m, 75m, 90m);
+
+        List<decimal> Alerts(decimal spent)
+        {
+            budget.ClearDomainEvents();
+            budget.UpdateSpent(spent, DateTime.UtcNow);
+            return budget.DomainEvents.OfType<BudgetWarningEvent>().Select(e => e.ThresholdPercentage).ToList();
+        }
+
+        Alerts(40m).Should().BeEmpty();
+        Alerts(55m).Should().Equal(50m);
+        budget.WarningTriggered.Should().BeFalse("only the highest level counts as near the limit");
+        Alerts(60m).Should().BeEmpty();
+        Alerts(95m).Should().Equal([90m], "one jump past two levels is one alert");
+        budget.WarningTriggered.Should().BeTrue();
+        Alerts(96m).Should().BeEmpty();
+        Alerts(120m).Should().BeEmpty();
+        budget.IsExceeded.Should().BeTrue();
+    }
+
+    [Fact]
+    public void UpdateSpent_WhilePaused_ShouldSendNothing_AndNotCatchUpLater()
+    {
+        var budget = Budget.Create("Budget", 100m, "USD", BudgetPeriod.Monthly, DateTime.UtcNow, Guid.NewGuid()).Value;
+        budget.ClearDomainEvents();
+
+        budget.SetPaused(true);
+        budget.UpdateSpent(150m, DateTime.UtcNow);
+        budget.SetPaused(false);
+        budget.UpdateSpent(151m, DateTime.UtcNow);
+
+        budget.CurrentSpent.Should().Be(151m);
+        budget.IsExceeded.Should().BeTrue();
+        budget.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Renew_ShouldKeepAlertLevelsAndPause()
+    {
+        var budget = Budget.Create("Budget", 100m, "USD", BudgetPeriod.Monthly, DateTime.UtcNow, Guid.NewGuid(), null, 50m, 90m).Value;
+        budget.SetPaused(true);
+
+        var next = budget.Renew().Value;
+
+        next.AlertLevels.Should().Equal(50m, 90m);
+        next.IsPaused.Should().BeTrue();
+        next.AlertedLevel.Should().BeNull();
+    }
 }

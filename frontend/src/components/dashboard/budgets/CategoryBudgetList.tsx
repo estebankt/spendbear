@@ -1,3 +1,4 @@
+import { AnimatePresence } from 'motion/react';
 import Card from '@/components/ui/Card';
 import StateMessage from '@/components/ui/StateMessage';
 import { CategoryBudget } from '@/lib/types';
@@ -9,8 +10,10 @@ interface CategoryBudgetListProps {
 }
 
 export default function CategoryBudgetList({ budgets, onEdit }: CategoryBudgetListProps) {
-  // Sort budgets by percentage used (highest first)
-  const sortedBudgets = [...budgets].sort((a, b) => b.percentageUsed - a.percentageUsed);
+  // Closest to the limit first, paused ones last
+  const sortedBudgets = [...budgets].sort(
+    (a, b) => Number(a.isPaused) - Number(b.isPaused) || b.percentageUsed - a.percentageUsed
+  );
 
   if (budgets.length === 0) {
     return (
@@ -24,15 +27,19 @@ export default function CategoryBudgetList({ budgets, onEdit }: CategoryBudgetLi
     );
   }
 
-  const over = budgets.filter((b) => b.isOverBudget).length;
-  const near = budgets.filter((b) => b.isNearLimit && !b.isOverBudget).length;
+  const paused = budgets.filter((b) => b.isPaused).length;
+  const active = budgets.filter((b) => !b.isPaused);
+  const over = active.filter((b) => b.isOverBudget).length;
+  const near = active.filter((b) => b.isNearLimit && !b.isOverBudget).length;
 
   return (
-    <Card title="All budgets" description={`${over} over, ${near} near limit`}>
+    <Card title="All budgets" description={`${over} over, ${near} near limit${paused > 0 ? `, ${paused} paused` : ''}`}>
       <div className="divide-y">
-        {sortedBudgets.map((budget) => (
-          <CategoryBudgetItem key={budget.id} budget={budget} onEdit={onEdit} />
-        ))}
+        <AnimatePresence initial={false}>
+          {sortedBudgets.map((budget) => (
+            <CategoryBudgetItem key={budget.id} budget={budget} onEdit={onEdit} />
+          ))}
+        </AnimatePresence>
       </div>
     </Card>
   );

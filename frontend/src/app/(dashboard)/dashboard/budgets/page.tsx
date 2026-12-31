@@ -12,7 +12,7 @@ import Icon from '@/components/ui/Icon';
 import MonthStepper from '@/components/ui/MonthStepper';
 import PageHeader from '@/components/ui/PageHeader';
 import { SkeletonRows } from '@/components/ui/Skeleton';
-import StateMessage from '@/components/ui/StateMessage';
+import LoadError from '@/components/ui/LoadError';
 import BudgetSummaryCards from '@/components/dashboard/budgets/BudgetSummaryCards';
 import SpendingTrendChart from '@/components/dashboard/budgets/SpendingTrendChart';
 import CategoryBudgetList from '@/components/dashboard/budgets/CategoryBudgetList';
@@ -33,15 +33,17 @@ export default function BudgetsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editingBudget, setEditingBudget] = useState<ApiBudget | null>(null);
 
-  const { data: budgetsData = [], isLoading, isError } = useBudgets({
+  const query = useBudgets({
     activeOnly: true,
     date: budgetDateForMonth(year, month),
   });
-  const { data: categories = [] } = useCategories();
+  const { data: budgetsData, isLoading } = query;
+  const categoriesQuery = useCategories();
+  const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data]);
   const { data: analyticsData } = useMonthlyAnalytics(year, month);
 
   const mappedBudgets = useMemo(() => {
-    return budgetsData.map((b) => mapBudget(b, categories));
+    return (budgetsData ?? []).map((b) => mapBudget(b, categories));
   }, [budgetsData, categories]);
 
   const totalBudgeted = mappedBudgets.reduce((sum, b) => sum + b.budgeted, 0);
@@ -86,13 +88,19 @@ export default function BudgetsPage() {
         </Card>
       )}
 
-      {isError && (
+      {!isLoading && !budgetsData && (
         <Card>
-          <StateMessage kind="error" title="Budgets could not be loaded" description="Reload the page to try again." />
+          <LoadError title="Budgets could not be loaded" query={query} />
         </Card>
       )}
 
-      {!isLoading && !isError && (
+      {categoriesQuery.isError && !categoriesQuery.data && (
+        <Card className="mb-4">
+          <LoadError title="Categories could not be loaded" query={categoriesQuery} />
+        </Card>
+      )}
+
+      {budgetsData && (
         <>
           {/* Summary Cards */}
           <BudgetSummaryCards

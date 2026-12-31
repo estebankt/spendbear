@@ -83,9 +83,10 @@ public class TransactionsController : ControllerBase
     /// <param name="endDate">Filter by transactions on or before this date</param>
     /// <param name="categoryId">Filter by specific category</param>
     /// <param name="type">Filter by transaction type (Income or Expense)</param>
+    /// <param name="search">Part of the description, in upper or lower case (max: 200 characters)</param>
     /// <param name="pageNumber">Page number for pagination (default: 1)</param>
     /// <param name="pageSize">Number of items per page (default: 50, max: 100)</param>
-    /// <returns>Paginated list of transactions</returns>
+    /// <returns>One page of transactions, and the totals of all matching ones</returns>
     /// <response code="200">Transactions retrieved successfully</response>
     /// <response code="400">Invalid query parameters</response>
     /// <response code="401">Missing or invalid authentication token</response>
@@ -95,6 +96,7 @@ public class TransactionsController : ControllerBase
         [FromQuery] DateTime? endDate = null,
         [FromQuery] Guid? categoryId = null,
         [FromQuery] TransactionType? type = null,
+        [FromQuery, System.ComponentModel.DataAnnotations.MaxLength(200)] string? search = null,
         [FromQuery] int pageNumber = 1,
         [FromQuery] int pageSize = 50)
     {
@@ -110,6 +112,7 @@ public class TransactionsController : ControllerBase
             endDate,
             categoryId,
             type,
+            search,
             pageNumber,
             pageSize
         );

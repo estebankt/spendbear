@@ -45,7 +45,7 @@ public sealed class TransactionReadService : ITransactionReadService
     {
         var transactions = _dbContext.Set<Spending.Domain.Entities.Transaction>()
             .AsNoTracking()
-            .Where(t => t.UserId == userId);
+            .Where(t => t.UserId == userId && t.Amount.Currency.ToUpper() == Currencies.Supported);
 
         if (month.HasValue)
         {

@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api/client';
+import { refreshMoney } from './refresh-money';
 import { statementImportApi } from '@/lib/api/endpoints';
 import type { ImportStatus, UpdateParsedTransactionsInput } from '@/lib/api/types';
 
@@ -67,15 +68,8 @@ export function useConfirmImport() {
       await statementImportApi.confirm(id);
     },
     onSuccess: () => {
-      const refresh = () => {
-        for (const key of ['statement-imports', 'transactions', 'analytics', 'budgets']) {
-          queryClient.invalidateQueries({ queryKey: [key] });
-        }
-      };
-      refresh();
-      // The API adds the transactions and updates the totals a moment after it answers
-      setTimeout(refresh, 2000);
-      setTimeout(refresh, 6000);
+      queryClient.invalidateQueries({ queryKey: ['statement-imports'] });
+      refreshMoney(queryClient);
     },
     onError: (error) => {
       toast.error(apiErrorMessage(error, 'Failed to import transactions'));
@@ -91,8 +85,8 @@ export function useCancelImport() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['statement-imports'] });
     },
-    onError: () => {
-      toast.error('Failed to cancel import');
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Failed to cancel import'));
     },
   });
 }

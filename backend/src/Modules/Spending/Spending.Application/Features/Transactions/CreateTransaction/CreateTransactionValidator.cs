@@ -12,6 +12,9 @@ public static class CreateTransactionValidator
         if (string.IsNullOrWhiteSpace(command.Currency))
             return Result.Failure(new Error("CreateTransaction.InvalidCurrency", "Currency is required."));
 
+        if (command.Currency != Currencies.Supported)
+            return Result.Failure(Currencies.NotSupported);
+
         if (command.CategoryId == Guid.Empty)
             return Result.Failure(new Error("CreateTransaction.InvalidCategory", "Category ID is required."));
 

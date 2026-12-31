@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { apiErrorMessage } from '@/lib/api/client';
 import { identityApi } from '@/lib/api/endpoints';
 import type { RegisterUserInput } from '@/lib/api/schemas';
 
@@ -7,7 +8,6 @@ export function useCurrentUser() {
   return useQuery({
     queryKey: ['identity', 'me'],
     queryFn: identityApi.me,
-    retry: false,
   });
 }
 
@@ -33,8 +33,8 @@ export function useExportData() {
       link.click();
       URL.revokeObjectURL(url);
     },
-    onError: () => {
-      toast.error('Failed to download your data');
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Failed to download your data'));
     },
   });
 }
@@ -46,8 +46,8 @@ export function useDeleteAccount() {
       // A full page load, so nothing of the account stays in memory
       window.location.assign('/auth/logout');
     },
-    onError: () => {
-      toast.error('Failed to delete your account. Try again.');
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Failed to delete your account. Try again.'));
     },
   });
 }

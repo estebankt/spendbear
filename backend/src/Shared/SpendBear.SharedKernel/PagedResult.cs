@@ -1,6 +1,6 @@
 namespace SpendBear.SharedKernel;
 
-public sealed class PagedResult<T>
+public class PagedResult<T>
 {
     public List<T> Items { get; }
     public int TotalCount { get; }

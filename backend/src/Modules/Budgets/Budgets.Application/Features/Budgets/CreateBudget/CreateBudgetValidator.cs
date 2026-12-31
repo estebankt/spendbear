@@ -18,6 +18,9 @@ public static class CreateBudgetValidator
         if (string.IsNullOrWhiteSpace(command.Currency) || command.Currency.Length != 3)
             return Result.Failure(new Error("CreateBudget.InvalidCurrency", "Currency must be a 3-letter code"));
 
+        if (command.Currency != Currencies.Supported)
+            return Result.Failure(Currencies.NotSupported);
+
         if (command.StartDate == default)
             return Result.Failure(new Error("CreateBudget.InvalidStartDate", "Start date is required"));
 

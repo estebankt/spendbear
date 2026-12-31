@@ -15,6 +15,9 @@ public static class UpdateTransactionValidator
         if (string.IsNullOrWhiteSpace(command.Currency))
             return Result.Failure(new Error("UpdateTransaction.InvalidCurrency", "Currency is required."));
 
+        if (command.Currency != Currencies.Supported)
+            return Result.Failure(Currencies.NotSupported);
+
         if (command.CategoryId == Guid.Empty)
             return Result.Failure(new Error("UpdateTransaction.InvalidCategory", "Category ID is required."));
 

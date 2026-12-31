@@ -1,7 +1,8 @@
 'use client';
 
 import { useUser } from '@auth0/nextjs-auth0/client';
-import { apiErrorMessage } from '@/lib/api/client';
+import { apiErrorMessage, isSignedOut } from '@/lib/api/client';
+import Button from '@/components/ui/Button';
 import { useCurrentUser, useRegister } from '@/lib/hooks/use-identity';
 import { useEffect, useRef } from 'react';
 import Skeleton from '@/components/ui/Skeleton';
@@ -9,7 +10,7 @@ import StateMessage from '@/components/ui/StateMessage';
 
 export default function AuthGuard({ children }: { children: React.ReactNode }) {
   const { user: auth0User, isLoading: auth0Loading } = useUser();
-  const { data: backendUser, isLoading: backendLoading, error: backendError } = useCurrentUser();
+  const { isLoading: backendLoading, error: backendError } = useCurrentUser();
   const registerMutation = useRegister();
   const attemptedRegister = useRef(false);
 
@@ -46,12 +47,20 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
   }
 
   // If there's any unrecoverable error (non-404, or failed registration), show error
+  const error = registerMutation.error ?? backendError;
   if ((backendError && !is404 && !registerMutation.isSuccess) || registerMutation.isError) {
     return (
       <StateMessage
         kind="error"
         title="Your profile could not be loaded"
-        description={apiErrorMessage(registerMutation.error, 'Reload the page to try again.')}
+        description={apiErrorMessage(error, 'Something went wrong on our side.')}
+        action={
+          isSignedOut(error) ? (
+            <Button size="sm" href="/auth/login">Sign in</Button>
+          ) : (
+            <Button variant="secondary" size="sm" onClick={() => window.location.reload()}>Try again</Button>
+          )
+        }
       />
     );
   }

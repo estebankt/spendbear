@@ -1,17 +1,28 @@
-import apiClient from './client';
+import apiClient, { parseResponse } from './client';
+import {
+  budgetSchema,
+  categorySchema,
+  monthlySummarySchema,
+  notificationPageSchema,
+  statementUploadSchema,
+  statementUploadSummarySchema,
+  transactionPageSchema,
+  transactionSchema,
+  userSchema,
+} from './responses';
 import type {
-  ApiUser,
-  ApiCategory,
-  ApiTransaction,
   ApiBudget,
+  ApiCategory,
   ApiMonthlySummary,
-  ApiNotification,
-  PaginatedResponse,
-  TransactionListParams,
-  BudgetListParams,
-  NotificationListParams,
+  ApiNotificationPage,
   ApiStatementUpload,
   ApiStatementUploadSummary,
+  ApiTransaction,
+  ApiTransactionPage,
+  ApiUser,
+  BudgetListParams,
+  NotificationListParams,
+  TransactionListParams,
   UpdateParsedTransactionsInput,
 } from './types';
 import type {
@@ -26,7 +37,7 @@ import type {
 export const identityApi = {
   me: async (): Promise<ApiUser> => {
     const { data } = await apiClient.get('/identity/me');
-    return data;
+    return parseResponse(userSchema, data);
   },
   register: async (input: RegisterUserInput): Promise<void> => {
     await apiClient.post('/identity/register', input);
@@ -41,13 +52,13 @@ export const identityApi = {
 };
 
 export const transactionApi = {
-  list: async (params?: TransactionListParams): Promise<PaginatedResponse<ApiTransaction>> => {
+  list: async (params?: TransactionListParams): Promise<ApiTransactionPage> => {
     const { data } = await apiClient.get('/transactions', { params });
-    return data;
+    return parseResponse(transactionPageSchema, data);
   },
   create: async (input: CreateTransactionInput): Promise<ApiTransaction> => {
     const { data } = await apiClient.post('/transactions', input);
-    return data;
+    return parseResponse(transactionSchema, data);
   },
   update: async (id: string, input: UpdateTransactionInput): Promise<void> => {
     await apiClient.put(`/transactions/${id}`, input);
@@ -60,22 +71,22 @@ export const transactionApi = {
 export const categoryApi = {
   list: async (): Promise<ApiCategory[]> => {
     const { data } = await apiClient.get('/categories');
-    return data;
+    return parseResponse(categorySchema.array(), data);
   },
   create: async (input: CreateCategoryInput): Promise<ApiCategory> => {
     const { data } = await apiClient.post('/categories', input);
-    return data;
+    return parseResponse(categorySchema, data);
   },
 };
 
 export const budgetApi = {
   list: async (params?: BudgetListParams): Promise<ApiBudget[]> => {
     const { data } = await apiClient.get('/budgets', { params });
-    return data;
+    return parseResponse(budgetSchema.array(), data);
   },
   create: async (input: CreateBudgetInput): Promise<ApiBudget> => {
     const { data } = await apiClient.post('/budgets', input);
-    return data;
+    return parseResponse(budgetSchema, data);
   },
   update: async (id: string, input: UpdateBudgetInput): Promise<void> => {
     await apiClient.put(`/budgets/${id}`, input);
@@ -90,14 +101,14 @@ export const analyticsApi = {
     const { data } = await apiClient.get('/analytics/monthly', {
       params: { year, month },
     });
-    return data;
+    return parseResponse(monthlySummarySchema, data);
   },
 };
 
 export const notificationApi = {
-  list: async (params?: NotificationListParams): Promise<PaginatedResponse<ApiNotification>> => {
+  list: async (params?: NotificationListParams): Promise<ApiNotificationPage> => {
     const { data } = await apiClient.get('/notifications', { params });
-    return data;
+    return parseResponse(notificationPageSchema, data);
   },
   markRead: async (id: string): Promise<void> => {
     await apiClient.put(`/notifications/${id}/read`);
@@ -112,15 +123,15 @@ export const statementImportApi = {
       headers: { 'Content-Type': 'multipart/form-data' },
       timeout: 60000, // Slow connections. The AI works in the background afterwards
     });
-    return data;
+    return parseResponse(statementUploadSchema, data);
   },
   get: async (id: string): Promise<ApiStatementUpload> => {
     const { data } = await apiClient.get(`/statement-import/${id}`);
-    return data;
+    return parseResponse(statementUploadSchema, data);
   },
   list: async (): Promise<ApiStatementUploadSummary[]> => {
     const { data } = await apiClient.get('/statement-import');
-    return data;
+    return parseResponse(statementUploadSummarySchema.array(), data);
   },
   updateRows: async (id: string, input: UpdateParsedTransactionsInput): Promise<void> => {
     await apiClient.put(`/statement-import/${id}/transactions`, input);
@@ -130,7 +141,7 @@ export const statementImportApi = {
   },
   retry: async (id: string): Promise<ApiStatementUpload> => {
     const { data } = await apiClient.post(`/statement-import/${id}/retry`);
-    return data;
+    return parseResponse(statementUploadSchema, data);
   },
   cancel: async (id: string): Promise<void> => {
     await apiClient.post(`/statement-import/${id}/cancel`);

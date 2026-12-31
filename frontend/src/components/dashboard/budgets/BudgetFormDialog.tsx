@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { createBudgetSchema, type CreateBudgetInput } from '@/lib/api/schemas';
@@ -18,11 +17,13 @@ interface BudgetFormDialogProps {
   budget: ApiBudget | null; // null = create, non-null = edit
 }
 
-export default function BudgetFormDialog({
-  open,
-  onOpenChange,
-  budget,
-}: BudgetFormDialogProps) {
+export default function BudgetFormDialog({ open, onOpenChange, budget }: BudgetFormDialogProps) {
+  // Mounted only while open, so each time starts with the right values. Don't use react-hook-form's
+  // `reset` for that: with React's compiler on, the form then ignores what the customer types.
+  return open ? <BudgetForm budget={budget} onClose={() => onOpenChange(false)} /> : null;
+}
+
+function BudgetForm({ budget, onClose }: { budget: ApiBudget | null; onClose: () => void }) {
   const { data: categories = [] } = useCategories();
   const createMutation = useCreateBudget();
   const updateMutation = useUpdateBudget();
@@ -32,44 +33,29 @@ export default function BudgetFormDialog({
   const {
     register,
     handleSubmit,
-    reset,
     formState: { errors },
   } = useForm<CreateBudgetInput>({
     resolver: zodResolver(createBudgetSchema),
-    defaultValues: {
-      name: '',
-      amount: 0,
-      currency: 'USD',
-      period: 'Monthly' as const,
-      startDate: todayForInput(),
-      categoryId: null,
-      warningThreshold: 80,
-    },
+    defaultValues: budget
+      ? {
+          name: budget.name,
+          amount: budget.amount,
+          currency: 'USD',
+          period: budget.period as CreateBudgetInput['period'],
+          startDate: budget.startDate.slice(0, 10),
+          categoryId: budget.categoryId || null,
+          warningThreshold: budget.warningThreshold,
+        }
+      : {
+          name: '',
+          amount: 0,
+          currency: 'USD',
+          period: 'Monthly',
+          startDate: todayForInput(),
+          categoryId: null,
+          warningThreshold: 80,
+        },
   });
-
-  useEffect(() => {
-    if (open && budget) {
-      reset({
-        name: budget.name,
-        amount: budget.amount,
-        currency: budget.currency,
-        period: budget.period as CreateBudgetInput['period'],
-        startDate: budget.startDate.slice(0, 10),
-        categoryId: budget.categoryId || null,
-        warningThreshold: budget.warningThreshold,
-      });
-    } else if (open) {
-      reset({
-        name: '',
-        amount: 0,
-        currency: 'USD',
-        period: 'Monthly' as const,
-        startDate: todayForInput(),
-        categoryId: null,
-        warningThreshold: 80,
-      });
-    }
-  }, [open, budget, reset]);
 
   const onSubmit = (data: CreateBudgetInput) => {
     const payload = {
@@ -91,21 +77,19 @@ export default function BudgetFormDialog({
             warningThreshold: payload.warningThreshold,
           },
         },
-        { onSuccess: () => onOpenChange(false) }
+        { onSuccess: onClose }
       );
     } else {
       createMutation.mutate(payload, {
-        onSuccess: () => onOpenChange(false),
+        onSuccess: onClose,
       });
     }
   };
 
   const isPending = createMutation.isPending || updateMutation.isPending;
 
-  if (!open) return null;
-
   return (
-    <Dialog title={isEditing ? 'Edit budget' : 'New budget'} onClose={() => onOpenChange(false)}>
+    <Dialog title={isEditing ? 'Edit budget' : 'New budget'} onClose={onClose}>
       <form onSubmit={handleSubmit(onSubmit)} className="flex min-h-0 flex-col">
         <div className="space-y-3 overflow-y-auto p-card">
           <Field label="Name" error={errors.name?.message}>
@@ -159,7 +143,7 @@ export default function BudgetFormDialog({
         </div>
 
         <div className="flex justify-end gap-2 border-t px-card py-3">
-          <Button variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
+          <Button variant="secondary" size="sm" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" size="sm" disabled={isPending}>

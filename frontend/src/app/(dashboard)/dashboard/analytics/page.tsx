@@ -6,14 +6,13 @@ import { useCategories } from '@/lib/hooks/use-categories';
 import { mapMonthlySummary } from '@/lib/api/mappers';
 import CategoryBars from '@/components/ledger/CategoryBars';
 import Card from '@/components/ui/Card';
+import MonthStepper from '@/components/ui/MonthStepper';
 import PageHeader from '@/components/ui/PageHeader';
 import { SkeletonRows } from '@/components/ui/Skeleton';
+import LoadError from '@/components/ui/LoadError';
 import StateMessage from '@/components/ui/StateMessage';
 import StatStrip from '@/components/ui/StatStrip';
 import { formatCurrency } from '@/lib/utils';
-import PeriodSelector from '@/components/dashboard/analytics/PeriodSelector';
-
-type Period = 'month' | 'quarter' | 'year';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -21,12 +20,12 @@ const MONTH_NAMES = [
 ];
 
 export default function AnalyticsPage() {
-  const [selectedPeriod, setSelectedPeriod] = useState<Period>('month');
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1);
 
-  const { data: analyticsData, isLoading, isError } = useMonthlyAnalytics(year, month);
+  const query = useMonthlyAnalytics(year, month);
+  const { data: analyticsData, isLoading } = query;
   const { data: categories = [] } = useCategories();
 
   const analytics = useMemo(() => {
@@ -49,13 +48,7 @@ export default function AnalyticsPage() {
   return (
     <div className="mx-auto max-w-7xl">
       <PageHeader title="Analytics">
-        <PeriodSelector
-          selectedPeriod={selectedPeriod}
-          onPeriodChange={setSelectedPeriod}
-          currentPeriodLabel={currentPeriodLabel}
-          onPrev={handlePrevPeriod}
-          onNext={handleNextPeriod}
-        />
+        <MonthStepper label={currentPeriodLabel} onPrev={handlePrevPeriod} onNext={handleNextPeriod} />
       </PageHeader>
 
       {isLoading && (
@@ -64,13 +57,13 @@ export default function AnalyticsPage() {
         </Card>
       )}
 
-      {isError && (
+      {!isLoading && !analytics && (
         <Card>
-          <StateMessage kind="error" title="Analytics could not be loaded" description="Reload the page to try again." />
+          <LoadError title="Analytics could not be loaded" query={query} />
         </Card>
       )}
 
-      {!isLoading && !isError && analytics && (
+      {analytics && (
         <>
           <StatStrip
             className="mb-4"
@@ -97,16 +90,6 @@ export default function AnalyticsPage() {
             )}
           </Card>
         </>
-      )}
-
-      {!isLoading && !isError && !analytics && (
-        <Card>
-          <StateMessage
-            kind="empty"
-            title="Nothing to show for this period"
-            description="Add transactions dated in this month to see a breakdown."
-          />
-        </Card>
       )}
     </div>
   );

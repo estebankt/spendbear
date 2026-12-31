@@ -64,7 +64,7 @@ export function LedgerRow({ transaction, showTime = false, actions }: LedgerRowP
       <td className={cn(CELL, 'hidden whitespace-nowrap text-muted md:table-cell')}>{transaction.category}</td>
       <td className={cn(CELL, 'hidden whitespace-nowrap text-right text-muted md:table-cell')}>{dateTime}</td>
       <td className={cn(CELL, 'whitespace-nowrap text-right font-medium', isIncome ? 'text-positive' : 'text-negative')}>
-        {formatSigned(transaction.amount, isIncome)}
+        {formatSigned(transaction.amount, isIncome, transaction.currency)}
       </td>
       {actions && <td className="whitespace-nowrap pr-2 text-right">{actions}</td>}
     </tr>

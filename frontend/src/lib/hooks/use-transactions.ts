@@ -1,5 +1,7 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { apiErrorMessage } from '@/lib/api/client';
+import { refreshMoney } from './refresh-money';
 import { transactionApi } from '@/lib/api/endpoints';
 import type { TransactionListParams } from '@/lib/api/types';
 import type { CreateTransactionInput, UpdateTransactionInput } from '@/lib/api/schemas';
@@ -8,6 +10,7 @@ export function useTransactions(params?: TransactionListParams) {
   return useQuery({
     queryKey: ['transactions', params],
     queryFn: () => transactionApi.list(params),
+    placeholderData: keepPreviousData, // The list stays visible while a search or page loads
   });
 }
 
@@ -17,13 +20,11 @@ export function useCreateTransaction() {
   return useMutation({
     mutationFn: (input: CreateTransactionInput) => transactionApi.create(input),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['transactions'] });
-      queryClient.invalidateQueries({ queryKey: ['analytics'] });
-      queryClient.invalidateQueries({ queryKey: ['budgets'] });
+      refreshMoney(queryClient);
       toast.success('Transaction created');
     },
-    onError: () => {
-      toast.error('Failed to create transaction');
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Failed to create transaction'));
     },
   });
 }
@@ -35,13 +36,11 @@ export function useUpdateTransaction() {
     mutationFn: ({ id, input }: { id: string; input: UpdateTransactionInput }) =>
       transactionApi.update(id, input),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['transactions'] });
-      queryClient.invalidateQueries({ queryKey: ['analytics'] });
-      queryClient.invalidateQueries({ queryKey: ['budgets'] });
+      refreshMoney(queryClient);
       toast.success('Transaction updated');
     },
-    onError: () => {
-      toast.error('Failed to update transaction');
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Failed to update transaction'));
     },
   });
 }
@@ -52,13 +51,11 @@ export function useDeleteTransaction() {
   return useMutation({
     mutationFn: (id: string) => transactionApi.delete(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['transactions'] });
-      queryClient.invalidateQueries({ queryKey: ['analytics'] });
-      queryClient.invalidateQueries({ queryKey: ['budgets'] });
+      refreshMoney(queryClient);
       toast.success('Transaction deleted');
     },
-    onError: () => {
-      toast.error('Failed to delete transaction');
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Failed to delete transaction'));
     },
   });
 }

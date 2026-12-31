@@ -37,6 +37,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(body, { status: response.status });
   } catch (error) {
     console.error('[UPLOAD] Could not reach the backend', error instanceof Error ? error.message : error);
-    return NextResponse.json({ error: 'Failed to proxy upload request to backend' }, { status: 502 });
+    return NextResponse.json({ code: 'Backend.Unreachable', message: 'SpendBear is not responding right now. Try again in a minute.' }, { status: 502 });
   }
 }

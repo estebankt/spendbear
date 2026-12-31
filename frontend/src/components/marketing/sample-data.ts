@@ -123,6 +123,7 @@ export const sampleBudgets = LIMITS.map(([category, amount]) => {
     currency: 'USD',
     period: 'Monthly',
     startDate: '',
+    endDate: '',
     categoryId: category,
     currentSpent: spent,
     remainingAmount: amount - spent,

@@ -31,6 +31,13 @@ export const identityApi = {
   register: async (input: RegisterUserInput): Promise<void> => {
     await apiClient.post('/identity/register', input);
   },
+  exportData: async (): Promise<Blob> => {
+    const { data } = await apiClient.get('/identity/me/export', { responseType: 'blob', timeout: 60000 });
+    return data;
+  },
+  deleteAccount: async (): Promise<void> => {
+    await apiClient.delete('/identity/me', { timeout: 60000 });
+  },
 };
 
 export const transactionApi = {

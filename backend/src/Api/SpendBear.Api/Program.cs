@@ -24,6 +24,7 @@ using Serilog;
 using Scalar.AspNetCore;
 using Microsoft.OpenApi;
 using SpendBear.Infrastructure.Core.Outbox;
+using SpendBear.Api;
 using SpendBear.Api.Middleware;
 using SpendBear.Api.Seeding;
 
@@ -107,12 +108,13 @@ try
       options.AddPolicy("AllowFrontend",
           policy =>
           {
-              policy.SetIsOriginAllowed(origin => true) // Allow any origin
+              policy.WithOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [])
                     .AllowAnyHeader()
-                    .AllowAnyMethod()
-                    .AllowCredentials();
+                    .AllowAnyMethod();
           });
   });
+
+    builder.Services.AddUserRateLimits();
 
     // Spending Module
     builder.Services.AddSpendingInfrastructure(builder.Configuration);
@@ -198,6 +200,7 @@ try
     }
 
     app.UseAuthentication();
+    app.UseRateLimiter();
     app.UseMiddleware<UserResolutionMiddleware>();
     app.UseAuthorization();
 

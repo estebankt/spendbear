@@ -24,7 +24,10 @@ public sealed class RenewBudgetHandler
         _unitOfWork = unitOfWork;
     }
 
-    public async Task<Result> Handle(Guid budgetId, CancellationToken cancellationToken = default)
+    public Task<Result> Handle(Guid budgetId, CancellationToken cancellationToken = default)
+        => _unitOfWork.RetryOnConflictAsync(() => HandleOnceAsync(budgetId, cancellationToken));
+
+    private async Task<Result> HandleOnceAsync(Guid budgetId, CancellationToken cancellationToken)
     {
         var budget = await _budgetRepository.GetByIdAsync(budgetId, cancellationToken);
         if (budget is null)

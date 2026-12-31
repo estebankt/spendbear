@@ -1,7 +1,9 @@
+using System.ClientModel;
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using OpenAI;
 using OpenAI.Chat;
 using SpendBear.SharedKernel;
 using StatementImport.Application;
@@ -84,7 +86,12 @@ public class OpenAiStatementParsingService : IStatementParsingService
                 Parse all transactions and return them as JSON.
                 """;
 
-            var client = new ChatClient(model, apiKey);
+            // Only set to test against a stand-in for OpenAI
+            var clientOptions = new OpenAIClientOptions();
+            if (_configuration["OpenAI:Endpoint"] is { Length: > 0 } endpoint)
+                clientOptions.Endpoint = new Uri(endpoint);
+
+            var client = new ChatClient(model, new ApiKeyCredential(apiKey), clientOptions);
 
             var options = new ChatCompletionOptions
             {
@@ -118,7 +125,7 @@ public class OpenAiStatementParsingService : IStatementParsingService
             {
                 if (!TryParseDate(t.Date, out var date))
                 {
-                    _logger.LogWarning("Skipping transaction with unparseable date: {Date}", t.Date);
+                    _logger.LogWarning("Skipping a transaction with an unparseable date");
                     continue;
                 }
 

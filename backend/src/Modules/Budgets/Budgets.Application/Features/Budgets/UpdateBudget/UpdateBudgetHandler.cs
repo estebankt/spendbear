@@ -9,17 +9,20 @@ namespace Budgets.Application.Features.Budgets.UpdateBudget;
 public sealed class UpdateBudgetHandler
 {
     private readonly IBudgetRepository _budgetRepository;
+    private readonly ICategoryAccessService _categoryAccess;
     private readonly BudgetSpendingCalculator _calculator;
     private readonly IBudgetsUnitOfWork _unitOfWork;
     private readonly TimeProvider _timeProvider;
 
     public UpdateBudgetHandler(
         IBudgetRepository budgetRepository,
+        ICategoryAccessService categoryAccess,
         BudgetSpendingCalculator calculator,
         IBudgetsUnitOfWork unitOfWork,
         TimeProvider timeProvider)
     {
         _budgetRepository = budgetRepository;
+        _categoryAccess = categoryAccess;
         _calculator = calculator;
         _unitOfWork = unitOfWork;
         _timeProvider = timeProvider;
@@ -42,6 +45,11 @@ public sealed class UpdateBudgetHandler
 
         if (budget.UserId != userId)
             return Result.Failure<BudgetDto>(new Error("Budget.Unauthorized", "You can only update your own budgets"));
+
+        if (command.CategoryId is { } categoryId
+            && categoryId != budget.CategoryId
+            && !await _categoryAccess.CanUseAsync(userId, categoryId, cancellationToken))
+            return Result.Failure<BudgetDto>(CategoryErrors.NotAvailable);
 
         var updateResult = budget.Update(
             command.Name,

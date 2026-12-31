@@ -6,6 +6,7 @@ using Budgets.Infrastructure.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SpendBear.Infrastructure.Core.Extensions;
+using SpendBear.SharedKernel;
 
 namespace Budgets.Infrastructure;
 
@@ -20,6 +21,8 @@ public static class DependencyInjection
 
         services.AddScoped<IBudgetRepository, BudgetRepository>();
         services.AddScoped<IBudgetsUnitOfWork, UnitOfWork>();
+
+        services.AddScoped<IUserDataStore, BudgetsUserDataStore>();
 
         services.AddHostedService<BudgetMaintenanceService>();
 

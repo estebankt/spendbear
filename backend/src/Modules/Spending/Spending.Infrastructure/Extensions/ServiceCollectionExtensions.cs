@@ -28,6 +28,8 @@ public static class ServiceCollectionExtensions
 
         // Cross-module read service
         services.AddScoped<ITransactionReadService, TransactionReadService>();
+        services.AddScoped<ICategoryAccessService, CategoryAccessService>();
+        services.AddScoped<IUserDataStore, SpendingUserDataStore>();
 
         return services;
     }

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using SpendBear.SharedKernel;
 using SpendBear.SharedKernel.Extensions;
 using StatementImport.Application.Features.CancelImport;
@@ -20,6 +21,8 @@ namespace StatementImport.Api.Controllers;
 [Authorize]
 public class StatementImportController : ControllerBase
 {
+    public const string UploadRateLimit = "statement-upload";
+
     private readonly UploadStatementHandler _uploadHandler;
     private readonly GetPendingImportHandler _getPendingImportHandler;
     private readonly UpdateParsedTransactionsHandler _updateHandler;
@@ -51,7 +54,10 @@ public class StatementImportController : ControllerBase
     /// <response code="201">Statement parsed successfully, pending review</response>
     /// <response code="400">Invalid file or parsing failed</response>
     /// <response code="401">Missing or invalid authentication token</response>
+    /// <response code="429">Too many uploads in the last hour</response>
     [HttpPost("upload")]
+    [EnableRateLimiting(UploadRateLimit)]
+    [RequestSizeLimit(11 * 1024 * 1024)] // The file limit below, plus the form around it
     public async Task<IActionResult> UploadStatement(IFormFile file)
     {
         var userId = User.GetUserId();

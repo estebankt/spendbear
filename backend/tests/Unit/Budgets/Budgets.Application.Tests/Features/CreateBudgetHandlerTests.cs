@@ -20,8 +20,11 @@ public class CreateBudgetHandlerTests
     {
         _mockRepository = new Mock<IBudgetRepository>();
         _mockUnitOfWork = new Mock<IBudgetsUnitOfWork>();
+        var categories = new Mock<ICategoryAccessService>();
+        categories.Setup(c => c.CanUseAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
         _handler = new CreateBudgetHandler(
             _mockRepository.Object,
+            categories.Object,
             new BudgetSpendingCalculator(new Mock<ITransactionReadService>().Object, TimeProvider.System),
             _mockUnitOfWork.Object);
     }

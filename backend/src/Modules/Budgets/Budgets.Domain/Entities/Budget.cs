@@ -46,7 +46,7 @@ public sealed class Budget : AggregateRoot
     /// <summary>True for the newest period of a series, the one that renews.</summary>
     public bool IsLatestPeriod { get; private set; }
 
-    /// <summary>When CurrentSpent last changed. Null = never worked out from the transactions.</summary>
+    /// <summary>When CurrentSpent was last worked out from the transactions. Null = never.</summary>
     public DateTime? SpentCalculatedAt { get; private set; }
 
     public decimal RemainingAmount => Amount - CurrentSpent;
@@ -119,12 +119,10 @@ public sealed class Budget : AggregateRoot
     /// </summary>
     public void UpdateSpent(decimal totalSpent, DateTime now)
     {
-        // Leave the row alone when nothing changed, so it doesn't clash with a customer's edit
-        if (SpentCalculatedAt is null || CurrentSpent != totalSpent)
-        {
-            CurrentSpent = totalSpent;
-            SpentCalculatedAt = now;
-        }
+        // SpentCalculatedAt changes the row even when the total didn't. If two servers calculate
+        // at once, the slower one then notices and starts over instead of storing an old total.
+        CurrentSpent = totalSpent;
+        SpentCalculatedAt = now;
 
         var newlyExceeded = !IsExceeded && IsOverLimit();
         var newlyWarned = !WarningTriggered && IsOverThreshold();

@@ -16,6 +16,8 @@ internal sealed class SendGridEmailService : IEmailService
     private readonly string _fromEmail;
     private readonly string _fromName;
 
+    public bool IsEnabled => true;
+
     public SendGridEmailService(
         ISendGridClient sendGridClient,
         IUserContactService userContacts,

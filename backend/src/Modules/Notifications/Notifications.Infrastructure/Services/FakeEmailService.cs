@@ -7,6 +7,8 @@ internal sealed class FakeEmailService : IEmailService
 {
     private readonly ILogger<FakeEmailService> _logger;
 
+    public bool IsEnabled => false;
+
     public FakeEmailService(ILogger<FakeEmailService> logger)
     {
         _logger = logger;

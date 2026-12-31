@@ -16,6 +16,7 @@ public static class DependencyInjection
 
         services.Configure<OutboxProcessorOptions>(configuration.GetSection("Outbox"));
         services.AddHostedService<OutboxProcessor>();
+        services.AddHealthChecks().AddCheck<OutboxHealthCheck>("events", tags: ["events"]);
 
         return services;
     }

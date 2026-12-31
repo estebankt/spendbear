@@ -1,8 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
-using Npgsql;
+using SpendBear.Infrastructure.Core.Outbox;
 using SpendBear.SharedKernel;
 
 namespace SpendBear.Infrastructure.Core.Data;
@@ -23,63 +22,85 @@ public abstract class BaseDbContext : DbContext, IUnitOfWork
     }
 
     /// <summary>
-    /// Saves changes and writes domain events to the outbox table atomically.
+    /// Saves the changes and their domain events in one transaction: either both are stored or neither.
     /// </summary>
-    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    public override async Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default)
     {
-        // Collect domain events before saving
-        var aggregatesWithEvents = ChangeTracker
+        var pending = AddOutboxMessages();
+        try
+        {
+            var result = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+            ClearDomainEvents(pending);
+            return result;
+        }
+        finally
+        {
+            StopTracking(pending);
+        }
+    }
+
+    /// <inheritdoc cref="SaveChangesAsync(bool, CancellationToken)"/>
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        var pending = AddOutboxMessages();
+        try
+        {
+            var result = base.SaveChanges(acceptAllChangesOnSuccess);
+            ClearDomainEvents(pending);
+            return result;
+        }
+        finally
+        {
+            StopTracking(pending);
+        }
+    }
+
+    private sealed record PendingEvents(List<AggregateRoot> Aggregates, List<OutboxMessage> Messages);
+
+    private PendingEvents AddOutboxMessages()
+    {
+        var aggregates = ChangeTracker
             .Entries<AggregateRoot>()
-            .Where(e => e.Entity.DomainEvents.Any())
             .Select(e => e.Entity)
+            .Where(a => a.DomainEvents.Count > 0)
             .ToList();
 
-        var domainEvents = aggregatesWithEvents
-            .SelectMany(aggregate => aggregate.DomainEvents)
+        var messages = aggregates
+            .SelectMany(a => a.DomainEvents)
+            .Select(ToOutboxMessage)
             .ToList();
 
-        // Clear events from aggregates before save
-        foreach (var aggregate in aggregatesWithEvents)
+        Set<OutboxMessage>().AddRange(messages);
+        return new PendingEvents(aggregates, messages);
+    }
+
+    private OutboxMessage ToOutboxMessage(IDomainEvent domainEvent)
+    {
+        var eventType = domainEvent.GetType();
+        return new OutboxMessage
         {
+            Id = domainEvent.EventId,
+            EventType = $"{eventType.FullName}, {eventType.Assembly.GetName().Name}",
+            Payload = JsonSerializer.Serialize(domainEvent, eventType, JsonOptions),
+            OccurredOn = DateTime.SpecifyKind(domainEvent.OccurredOn, DateTimeKind.Utc),
+            CreatedAt = DateTime.UtcNow,
+            SourceModule = GetType().Name.Replace("DbContext", "")
+        };
+    }
+
+    // Only after a successful save, so a failed one can be tried again with its events
+    private static void ClearDomainEvents(PendingEvents pending)
+    {
+        foreach (var aggregate in pending.Aggregates)
             aggregate.ClearDomainEvents();
-        }
+    }
 
-        // Save business data
-        var result = await base.SaveChangesAsync(cancellationToken);
-
-        // Write outbox messages using the same connection/transaction
-        if (domainEvents.Count > 0)
-        {
-            var connection = Database.GetDbConnection();
-            if (connection.State != System.Data.ConnectionState.Open)
-                await connection.OpenAsync(cancellationToken);
-
-            var transaction = Database.CurrentTransaction?.GetDbTransaction();
-
-            foreach (var domainEvent in domainEvents)
-            {
-                var eventType = domainEvent.GetType();
-                var assemblyQualifiedName = $"{eventType.FullName}, {eventType.Assembly.GetName().Name}";
-                var payload = JsonSerializer.Serialize(domainEvent, eventType, JsonOptions);
-
-                const string sql = """
-                    INSERT INTO shared.outbox_messages (id, event_type, payload, occurred_on, created_at, source_module)
-                    VALUES (@id, @eventType, @payload::jsonb, @occurredOn, @createdAt, @sourceModule)
-                    """;
-
-                await using var command = new NpgsqlCommand(sql, (NpgsqlConnection)connection, (NpgsqlTransaction?)transaction);
-                command.Parameters.AddWithValue("id", domainEvent.EventId);
-                command.Parameters.AddWithValue("eventType", assemblyQualifiedName);
-                command.Parameters.AddWithValue("payload", payload);
-                command.Parameters.AddWithValue("occurredOn", DateTime.SpecifyKind(domainEvent.OccurredOn, DateTimeKind.Utc));
-                command.Parameters.AddWithValue("createdAt", DateTime.UtcNow);
-                command.Parameters.AddWithValue("sourceModule", GetType().Name.Replace("DbContext", ""));
-
-                await command.ExecuteNonQueryAsync(cancellationToken);
-            }
-        }
-
-        return result;
+    private void StopTracking(PendingEvents pending)
+    {
+        foreach (var message in pending.Messages)
+            Entry(message).State = EntityState.Detached;
     }
 
     public async Task BeginTransactionAsync(CancellationToken cancellationToken = default)
@@ -103,6 +124,24 @@ public abstract class BaseDbContext : DbContext, IUnitOfWork
 
         // Ignore domain events collection
         modelBuilder.Ignore<IDomainEvent>();
+
+        // The table is created by outbox-init.sql, so no module's migrations include it
+        modelBuilder.Entity<OutboxMessage>(message =>
+        {
+            message.ToTable("outbox_messages", "shared", table => table.ExcludeFromMigrations());
+            message.HasKey(m => m.Id);
+            message.Property(m => m.Id).HasColumnName("id").ValueGeneratedNever();
+            message.Property(m => m.EventType).HasColumnName("event_type");
+            message.Property(m => m.Payload).HasColumnName("payload").HasColumnType("jsonb");
+            message.Property(m => m.OccurredOn).HasColumnName("occurred_on");
+            message.Property(m => m.CreatedAt).HasColumnName("created_at");
+            message.Property(m => m.ProcessedAt).HasColumnName("processed_at");
+            message.Property(m => m.RetryCount).HasColumnName("retry_count");
+            message.Property(m => m.NextAttemptAt).HasColumnName("next_attempt_at");
+            message.Property(m => m.FailedAt).HasColumnName("failed_at");
+            message.Property(m => m.LastError).HasColumnName("last_error");
+            message.Property(m => m.SourceModule).HasColumnName("source_module");
+        });
 
         // Global DateTime converter for PostgreSQL UTC requirements
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())

@@ -1,17 +1,15 @@
 namespace SpendBear.SharedKernel;
 
-public record TransactionReadModel(
-    Guid TransactionId,
-    Guid UserId,
-    decimal Amount,
-    string Currency,
-    int Type,
-    Guid CategoryId,
-    DateTime Date);
+/// <summary>One category's income or expenses in one month. Month is its first day.</summary>
+public record MonthlyCategoryTotal(DateOnly Month, Guid CategoryId, bool IsIncome, decimal Total);
 
 public interface ITransactionReadService
 {
-    IAsyncEnumerable<TransactionReadModel> GetAllTransactionsAsync(Guid userId, CancellationToken cancellationToken);
+    /// <summary>The user's totals per month and category. A null month means all months.</summary>
+    Task<List<MonthlyCategoryTotal>> GetMonthlyTotalsAsync(
+        Guid userId,
+        DateOnly? month,
+        CancellationToken cancellationToken);
 
     /// <summary>
     /// Total of the user's expenses in one currency between two moments, both included.

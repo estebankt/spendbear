@@ -24,4 +24,5 @@ public interface INotificationRepository : IRepository<Notification>
 
     Task<List<Notification>> GetUnreadByUserIdAsync(Guid userId, CancellationToken cancellationToken = default);
     Task<int> GetUnreadCountAsync(Guid userId, CancellationToken cancellationToken = default);
+    Task<Notification?> GetBySourceEventIdAsync(Guid sourceEventId, CancellationToken cancellationToken = default);
 }

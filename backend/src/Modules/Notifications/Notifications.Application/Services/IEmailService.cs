@@ -2,6 +2,9 @@ namespace Notifications.Application.Services;
 
 public interface IEmailService
 {
+    /// <summary>False when no email provider is set up, so nothing would be sent.</summary>
+    bool IsEnabled { get; }
+
     Task SendBudgetWarningEmailAsync(
         Guid userId,
         string budgetName,

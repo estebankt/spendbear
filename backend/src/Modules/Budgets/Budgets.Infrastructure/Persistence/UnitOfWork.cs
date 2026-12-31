@@ -33,6 +33,7 @@ public sealed class UnitOfWork : IBudgetsUnitOfWork
             {
                 // Forget the outdated copies, so the next attempt loads them again
                 _context.ChangeTracker.Clear();
+                await Task.Delay(Random.Shared.Next(10, 50) * attempt);
             }
         }
     }

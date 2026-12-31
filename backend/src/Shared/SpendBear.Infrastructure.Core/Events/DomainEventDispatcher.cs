@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using Microsoft.Extensions.DependencyInjection;
 using SpendBear.SharedKernel;
 
@@ -23,11 +24,25 @@ public sealed class DomainEventDispatcher : IDomainEventDispatcher
         var handlerType = typeof(IEventHandler<>).MakeGenericType(eventType);
         var handlers = scope.ServiceProvider.GetServices(handlerType);
 
+        // One failing handler must not keep the others from running
+        var errors = new List<Exception>();
+
         foreach (var handler in handlers)
         {
-            var method = handlerType.GetMethod("Handle")!;
-            var task = (Task)method.Invoke(handler, [domainEvent, cancellationToken])!;
-            await task;
+            try
+            {
+                var method = handlerType.GetMethod("Handle")!;
+                await (Task)method.Invoke(handler, [domainEvent, cancellationToken])!;
+            }
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                errors.Add(ex);
+            }
         }
+
+        if (errors.Count == 1)
+            ExceptionDispatchInfo.Throw(errors[0]);
+        if (errors.Count > 1)
+            throw new AggregateException(errors);
     }
 }

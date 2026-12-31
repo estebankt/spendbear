@@ -6,6 +6,8 @@ namespace Notifications.Domain.Entities;
 
 public sealed class Notification : AggregateRoot
 {
+    public const int MaxFailureReasonLength = 500;
+
     private Notification(
         Guid id,
         Guid userId,
@@ -13,7 +15,8 @@ public sealed class Notification : AggregateRoot
         NotificationChannel channel,
         string title,
         string message,
-        Dictionary<string, string> metadata) : base(id)
+        Dictionary<string, string> metadata,
+        Guid? sourceEventId) : base(id)
     {
         UserId = userId;
         Type = type;
@@ -21,6 +24,7 @@ public sealed class Notification : AggregateRoot
         Title = title;
         Message = message;
         Metadata = metadata;
+        SourceEventId = sourceEventId;
         Status = NotificationStatus.Pending;
         CreatedAt = DateTime.UtcNow;
     }
@@ -37,13 +41,17 @@ public sealed class Notification : AggregateRoot
     public DateTime? ReadAt { get; private set; }
     public string? FailureReason { get; private set; }
 
+    /// <summary>The event that caused it. Unique, so a repeated event can't notify twice.</summary>
+    public Guid? SourceEventId { get; private set; }
+
     public static Result<Notification> Create(
         Guid userId,
         NotificationType type,
         NotificationChannel channel,
         string title,
         string message,
-        Dictionary<string, string>? metadata = null)
+        Dictionary<string, string>? metadata = null,
+        Guid? sourceEventId = null)
     {
         if (userId == Guid.Empty)
             return Result.Failure<Notification>(new Error("Notification.InvalidUser", "User ID cannot be empty"));
@@ -61,7 +69,8 @@ public sealed class Notification : AggregateRoot
             channel,
             title,
             message,
-            metadata ?? new Dictionary<string, string>()
+            metadata ?? new Dictionary<string, string>(),
+            sourceEventId
         );
 
         notification.RaiseDomainEvent(new NotificationCreatedEvent(
@@ -85,14 +94,15 @@ public sealed class Notification : AggregateRoot
     public void MarkAsFailed(string reason)
     {
         Status = NotificationStatus.Failed;
-        FailureReason = reason;
+        FailureReason = reason.Length > MaxFailureReasonLength ? reason[..MaxFailureReasonLength] : reason;
 
         RaiseDomainEvent(new NotificationFailedEvent(Id, UserId, Channel, reason));
     }
 
     public void MarkAsRead()
     {
-        if (Status != NotificationStatus.Sent)
+        // It shows in the app whatever happened to its email
+        if (Status == NotificationStatus.Read)
             return;
 
         Status = NotificationStatus.Read;

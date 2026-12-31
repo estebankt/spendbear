@@ -7,23 +7,17 @@ using SpendBear.SharedKernel;
 
 namespace Notifications.Application.Features.EventHandlers;
 
-public sealed class BudgetExceededEventHandler : IEventHandler<BudgetExceededEvent>
+public sealed class BudgetExceededEventHandler : BudgetAlertHandler, IEventHandler<BudgetExceededEvent>
 {
-    private readonly INotificationRepository _notificationRepository;
-    private readonly IEmailService _emailService;
-    private readonly INotificationsUnitOfWork _unitOfWork;
-
     public BudgetExceededEventHandler(
         INotificationRepository notificationRepository,
         IEmailService emailService,
         INotificationsUnitOfWork unitOfWork)
+        : base(notificationRepository, emailService, unitOfWork)
     {
-        _notificationRepository = notificationRepository;
-        _emailService = emailService;
-        _unitOfWork = unitOfWork;
     }
 
-    public async Task Handle(BudgetExceededEvent @event, CancellationToken cancellationToken = default)
+    public Task Handle(BudgetExceededEvent @event, CancellationToken cancellationToken = default)
     {
         var metadata = new Dictionary<string, string>
         {
@@ -39,39 +33,20 @@ public sealed class BudgetExceededEventHandler : IEventHandler<BudgetExceededEve
                      $"Budget: ${@event.BudgetAmount:F2}, Spent: ${@event.CurrentSpent:F2}, " +
                      $"Exceeded by: ${@event.ExceededBy:F2}.";
 
-        var notificationResult = Domain.Entities.Notification.Create(
+        return NotifyAsync(
+            @event.EventId,
             @event.UserId,
             NotificationType.BudgetExceeded,
-            NotificationChannel.Email,
             title,
             message,
-            metadata
-        );
-
-        if (notificationResult.IsFailure)
-            return;
-
-        var notification = notificationResult.Value;
-
-        try
-        {
-            await _emailService.SendBudgetExceededEmailAsync(
+            metadata,
+            email => email.SendBudgetExceededEmailAsync(
                 @event.UserId,
                 @event.BudgetName,
                 @event.BudgetAmount,
                 @event.CurrentSpent,
                 @event.ExceededBy,
-                cancellationToken
-            );
-
-            notification.MarkAsSent();
-        }
-        catch (Exception ex)
-        {
-            notification.MarkAsFailed(ex.Message);
-        }
-
-        await _notificationRepository.AddAsync(notification, cancellationToken);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+                cancellationToken),
+            cancellationToken);
     }
 }

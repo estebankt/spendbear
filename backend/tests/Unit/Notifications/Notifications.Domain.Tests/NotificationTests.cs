@@ -289,7 +289,7 @@ public class NotificationTests
     }
 
     [Fact]
-    public void MarkAsRead_WhenNotSent_ShouldNotUpdateStatus()
+    public void MarkAsRead_WhenNotSent_ShouldStillWork()
     {
         // Arrange
         var notification = Notification.Create(
@@ -304,12 +304,12 @@ public class NotificationTests
         notification.MarkAsRead();
 
         // Assert
-        notification.Status.Should().Be(NotificationStatus.Pending);
-        notification.ReadAt.Should().BeNull();
+        notification.Status.Should().Be(NotificationStatus.Read);
+        notification.ReadAt.Should().NotBeNull();
     }
 
     [Fact]
-    public void MarkAsRead_WhenFailed_ShouldNotUpdateStatus()
+    public void MarkAsRead_WhenFailed_ShouldStillWork()
     {
         // Arrange
         var notification = Notification.Create(
@@ -325,8 +325,8 @@ public class NotificationTests
         notification.MarkAsRead();
 
         // Assert
-        notification.Status.Should().Be(NotificationStatus.Failed);
-        notification.ReadAt.Should().BeNull();
+        notification.Status.Should().Be(NotificationStatus.Read);
+        notification.ReadAt.Should().NotBeNull();
     }
 
     [Fact]

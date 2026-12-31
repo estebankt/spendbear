@@ -22,6 +22,7 @@ public class BudgetExceededEventHandlerTests
     {
         _mockRepository = new Mock<INotificationRepository>();
         _mockEmailService = new Mock<IEmailService>();
+        _mockEmailService.Setup(x => x.IsEnabled).Returns(true);
         _mockUnitOfWork = new Mock<INotificationsUnitOfWork>();
         _handler = new BudgetExceededEventHandler(
             _mockRepository.Object,
@@ -89,7 +90,8 @@ public class BudgetExceededEventHandlerTests
             Times.Once
         );
 
-        _mockUnitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        // Before and after the email
+        _mockUnitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 
     [Fact]
@@ -270,5 +272,61 @@ public class BudgetExceededEventHandlerTests
                 It.IsAny<CancellationToken>()),
             Times.Once
         );
+    }
+
+    private static BudgetExceededEvent Event() =>
+        new(Guid.NewGuid(), Guid.NewGuid(), "Budget", 100m, 150m, 50m);
+
+    private void VerifyEmails(Times times) => _mockEmailService.Verify(
+        x => x.SendBudgetExceededEmailAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<decimal>(),
+            It.IsAny<decimal>(), It.IsAny<decimal>(), It.IsAny<CancellationToken>()), times);
+
+    [Fact]
+    public async Task Handle_WhenEmailIsNotSetUp_ShouldNotClaimAnEmailWasSent()
+    {
+        _mockEmailService.Setup(x => x.IsEnabled).Returns(false);
+        Notification? saved = null;
+        _mockRepository
+            .Setup(x => x.AddAsync(It.IsAny<Notification>(), It.IsAny<CancellationToken>()))
+            .Callback<Notification, CancellationToken>((n, _) => saved = n);
+
+        await _handler.Handle(Event());
+
+        saved!.Channel.Should().Be(NotificationChannel.InApp);
+        VerifyEmails(Times.Never());
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheEventIsRepeated_ShouldNotNotifyAgain()
+    {
+        var @event = Event();
+        _mockRepository
+            .Setup(x => x.AddAsync(It.IsAny<Notification>(), It.IsAny<CancellationToken>()))
+            .Callback<Notification, CancellationToken>((n, _) => _mockRepository
+                .Setup(x => x.GetBySourceEventIdAsync(@event.EventId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(n));
+
+        await _handler.Handle(@event);
+        await _handler.Handle(@event);
+
+        _mockRepository.Verify(x => x.AddAsync(It.IsAny<Notification>(), It.IsAny<CancellationToken>()), Times.Once);
+        VerifyEmails(Times.Once());
+    }
+
+    [Fact]
+    public async Task Handle_WhenInterruptedBeforeTheEmail_ShouldSendItTheNextTime()
+    {
+        var @event = Event();
+        var pending = Notification.Create(@event.UserId, NotificationType.BudgetExceeded,
+            NotificationChannel.Email, "Title", "Message", null, @event.EventId).Value;
+        _mockRepository
+            .Setup(x => x.GetBySourceEventIdAsync(@event.EventId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(pending);
+
+        await _handler.Handle(@event);
+
+        pending.Status.Should().Be(NotificationStatus.Sent);
+        VerifyEmails(Times.Once());
+        _mockRepository.Verify(x => x.AddAsync(It.IsAny<Notification>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

@@ -14,6 +14,9 @@ public class AnalyticSnapshot : AggregateRoot
     public Dictionary<Guid, decimal> SpendingByCategory { get; private set; } = new(); // CategoryId -> Amount
     public Dictionary<Guid, decimal> IncomeByCategory { get; private set; } = new(); // CategoryId -> Amount
 
+    /// <summary>When the totals were last worked out from the transactions. Null = before that existed.</summary>
+    public DateTime? CalculatedAt { get; private set; }
+
     // Private constructor for EF Core and internal use
     private AnalyticSnapshot() { }
 
@@ -69,57 +72,22 @@ public class AnalyticSnapshot : AggregateRoot
         return Result.Success(analyticSnapshot);
     }
 
-    // Methods to update snapshot data, typically triggered by event handlers
-    public void AddIncome(Guid categoryId, decimal amount)
+    /// <summary>
+    /// Replaces the totals with ones worked out from the transactions. Doing it again changes nothing.
+    /// </summary>
+    public void Recalculate(
+        Dictionary<Guid, decimal> spendingByCategory,
+        Dictionary<Guid, decimal> incomeByCategory,
+        DateTime now)
     {
-        TotalIncome += amount;
-        NetBalance += amount;
-        if (IncomeByCategory.ContainsKey(categoryId))
-        {
-            IncomeByCategory[categoryId] += amount;
-        }
-        else
-        {
-            IncomeByCategory.Add(categoryId, amount);
-        }
-        // Add domain event if needed
-    }
+        SpendingByCategory = spendingByCategory;
+        IncomeByCategory = incomeByCategory;
+        TotalExpense = spendingByCategory.Values.Sum();
+        TotalIncome = incomeByCategory.Values.Sum();
+        NetBalance = TotalIncome - TotalExpense;
 
-    public void AddExpense(Guid categoryId, decimal amount)
-    {
-        TotalExpense += amount;
-        NetBalance -= amount;
-        if (SpendingByCategory.ContainsKey(categoryId))
-        {
-            SpendingByCategory[categoryId] += amount;
-        }
-        else
-        {
-            SpendingByCategory.Add(categoryId, amount);
-        }
-    }
-
-    public void RemoveIncome(Guid categoryId, decimal amount)
-    {
-        TotalIncome -= amount;
-        NetBalance -= amount;
-        if (IncomeByCategory.ContainsKey(categoryId))
-        {
-            IncomeByCategory[categoryId] -= amount;
-            if (IncomeByCategory[categoryId] <= 0)
-                IncomeByCategory.Remove(categoryId);
-        }
-    }
-
-    public void RemoveExpense(Guid categoryId, decimal amount)
-    {
-        TotalExpense -= amount;
-        NetBalance += amount;
-        if (SpendingByCategory.ContainsKey(categoryId))
-        {
-            SpendingByCategory[categoryId] -= amount;
-            if (SpendingByCategory[categoryId] <= 0)
-                SpendingByCategory.Remove(categoryId);
-        }
+        // Changes the row even when the totals didn't. If two servers calculate at once, the
+        // slower one then notices and starts over instead of storing old totals.
+        CalculatedAt = now;
     }
 }

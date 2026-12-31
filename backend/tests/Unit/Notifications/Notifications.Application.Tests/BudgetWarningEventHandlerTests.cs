@@ -22,6 +22,7 @@ public class BudgetWarningEventHandlerTests
     {
         _mockRepository = new Mock<INotificationRepository>();
         _mockEmailService = new Mock<IEmailService>();
+        _mockEmailService.Setup(x => x.IsEnabled).Returns(true);
         _mockUnitOfWork = new Mock<INotificationsUnitOfWork>();
         _handler = new BudgetWarningEventHandler(
             _mockRepository.Object,
@@ -89,7 +90,8 @@ public class BudgetWarningEventHandlerTests
             Times.Once
         );
 
-        _mockUnitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        // Before and after the email
+        _mockUnitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 
     [Fact]

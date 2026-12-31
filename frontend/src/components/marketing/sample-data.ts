@@ -129,6 +129,8 @@ export const sampleBudgets = LIMITS.map(([category, amount]) => {
     remainingAmount: amount - spent,
     percentageUsed,
     warningThreshold: 80,
+    alertLevels: [80],
+    isPaused: false,
     isExceeded: percentageUsed > 100,
     warningTriggered: percentageUsed >= 80,
   };

@@ -175,6 +175,55 @@ public class BudgetTrackingApiTests : ApiTestBase
         (await contacts.GetEmailAsync(Guid.NewGuid())).Should().BeNull();
     }
 
+    [Fact]
+    public async Task SeveralAlertLevels_AndPausing_WorkThroughTheApi()
+    {
+        var category = await CreateCategoryAsync();
+        var budget = await PostAsync("/api/budgets", new
+        {
+            name = "Levels", amount = 100m, currency = "USD", period = "Monthly", startDate = Today, categoryId = category,
+            alertLevels = new[] { 75, 50 }
+        });
+        var id = budget.GetProperty("id").GetGuid();
+        budget.GetProperty("alertLevels").EnumerateArray().Select(l => l.GetDecimal()).Should().Equal(50m, 75m);
+        budget.GetProperty("warningThreshold").GetDecimal().Should().Be(75m);
+
+        await CreateTransactionAsync(category, 55m);
+        await EventuallyAsync(async () => (await AlertsForAsync(id)).Should().HaveCount(1));
+        await CreateTransactionAsync(category, 25m);
+        await EventuallyAsync(async () => (await AlertsForAsync(id)).Should().HaveCount(2));
+
+        var paused = await Client.PutAsJsonAsync($"/api/budgets/{id}/paused", new { isPaused = true });
+        paused.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await paused.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("isPaused").GetBoolean().Should().BeTrue();
+
+        await CreateTransactionAsync(category, 100m);
+        await WaitForSpentAsync(id, 180m);
+        (await AlertsForAsync(id)).Should().HaveCount(2, "a paused budget sends no alerts");
+    }
+
+    [Fact]
+    public async Task DeletingACategory_MovesItsTransactionsAndBudgets()
+    {
+        var old = await CreateCategoryAsync();
+        var replacement = await CreateCategoryAsync();
+        var transaction = await CreateTransactionAsync(old, 30m);
+        await CreateTransactionAsync(replacement, 5m);
+        var budget = (await CreateBudgetAsync(old, 100m)).GetProperty("id").GetGuid();
+
+        (await Client.DeleteAsync($"/api/spending/categories/{old}")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Client.DeleteAsync($"/api/spending/categories/{old}?moveTo={old}")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Client.DeleteAsync($"/api/spending/categories/{old}?moveTo={replacement}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var moved = await Client.GetFromJsonAsync<JsonElement>($"/api/spending/transactions?categoryId={replacement}");
+        moved.GetProperty("items").EnumerateArray().Select(t => t.GetProperty("id").GetGuid()).Should().Contain(transaction).And.HaveCount(2);
+
+        await WaitForSpentAsync(budget, 35m);
+        var budgets = await Client.GetFromJsonAsync<JsonElement>("/api/budgets");
+        budgets.EnumerateArray().Single(b => b.GetProperty("id").GetGuid() == budget)
+            .GetProperty("categoryId").GetGuid().Should().Be(replacement);
+    }
+
     private Task RunMaintenanceAsync() =>
         Factory.Services.GetServices<IHostedService>().OfType<BudgetMaintenanceService>().Single()
             .RunOnceAsync(CancellationToken.None);

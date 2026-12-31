@@ -6,9 +6,11 @@ interface CardProps {
   className?: string;
   title?: string;
   description?: string;
-  /** Link shown opposite the title */
-  action?: { href: string; label: string };
+  /** Link or button shown opposite the title */
+  action?: { label: string } & ({ href: string } | { onClick: () => void });
 }
+
+const ACTION = 'shrink-0 text-xs font-medium text-accent hover:underline';
 
 export default function Card({ children, className, title, description, action }: CardProps) {
   return (
@@ -19,11 +21,12 @@ export default function Card({ children, className, title, description, action }
             <h2 className="text-sm font-semibold text-ink">{title}</h2>
             {description && <p className="text-xs text-muted">{description}</p>}
           </div>
-          {action && (
-            <Link href={action.href} className="shrink-0 text-xs font-medium text-accent hover:underline">
-              {action.label}
-            </Link>
-          )}
+          {action &&
+            ('href' in action ? (
+              <Link href={action.href} className={ACTION}>{action.label}</Link>
+            ) : (
+              <button type="button" onClick={action.onClick} className={ACTION}>{action.label}</button>
+            ))}
         </div>
       )}
       {children}

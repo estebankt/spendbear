@@ -9,5 +9,6 @@ public sealed record UpdateTransactionCommand(
     DateTime Date,
     string Description,
     Guid CategoryId,
-    TransactionType Type
+    TransactionType Type,
+    string? Notes = null
 );

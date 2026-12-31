@@ -26,6 +26,9 @@ public class TransactionConfiguration : IEntityTypeConfiguration<Transaction>
         builder.Property(t => t.Description)
             .HasMaxLength(500);
 
+        builder.Property(t => t.Notes)
+            .HasMaxLength(1000);
+
         builder.Property(t => t.UserId)
             .IsRequired();
             

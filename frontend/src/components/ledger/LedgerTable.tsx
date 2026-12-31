@@ -60,8 +60,8 @@ export function LedgerRow({ transaction, showTime = false, actions, animated = f
           <Icon name={transaction.icon} style={{ color: transaction.iconColor }} />
           <div className="min-w-0">
             <p className="truncate font-medium text-ink">{transaction.merchant}</p>
-            {transaction.description && transaction.description !== transaction.merchant && (
-              <p className="truncate text-xs text-muted">{transaction.description}</p>
+            {transaction.notes && (
+              <p className="truncate text-xs text-muted" title={transaction.notes}>{transaction.notes}</p>
             )}
             <p className="truncate text-xs text-muted md:hidden">
               {date} · {transaction.category}

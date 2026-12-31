@@ -18,7 +18,7 @@ export const mono = Geist_Mono({
  * To add one, request this URL with every icon name in alphabetical order and
  * save the woff2 it points to over the file below:
  * https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20,400,0,0&icon_names=add,arrow_forward,...
- * Names in use: `icon` values in lib/api/mappers.ts and lib/constants.ts (NAV_ITEMS),
+ * Names in use: `icon` values in lib/category-look.ts and lib/constants.ts (NAV_ITEMS),
  * plus every <Icon name="..." />.
  */
 export const icons = localFont({

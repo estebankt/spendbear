@@ -15,20 +15,20 @@ public sealed class BudgetsUserDataStore : IUserDataStore
 
     public async Task<IReadOnlyDictionary<string, object>> ExportAsync(Guid userId, CancellationToken cancellationToken)
     {
+        var budgets = await _context.Budgets.AsNoTracking()
+            .Where(b => b.UserId == userId)
+            .OrderBy(b => b.StartDate)
+            .ToListAsync(cancellationToken);
+
         return new Dictionary<string, object>
         {
-            ["budgets"] = await _context.Budgets.AsNoTracking()
-                .Where(b => b.UserId == userId)
-                .OrderBy(b => b.StartDate)
-                .Select(b => new
-                {
-                    b.Id, b.Name, b.Amount, b.Currency, b.Period, b.StartDate, b.EndDate,
-                    b.CategoryId, b.CurrentSpent, b.WarningThreshold
-                })
-                .ToListAsync(cancellationToken)
+            ["budgets"] = budgets.Select(b => new
+            {
+                b.Id, b.Name, b.Amount, b.Currency, b.Period, b.StartDate, b.EndDate,
+                b.CategoryId, b.CurrentSpent, b.AlertLevels, b.IsPaused
+            }).ToList()
         };
     }
-
 
     public async Task DeleteAsync(Guid userId, CancellationToken cancellationToken)
     {

@@ -20,12 +20,7 @@ public sealed class GetCategoriesHandler
     {
         var categories = await _categoryRepository.GetAllAvailableCategoriesForUserAsync(userId, cancellationToken);
 
-        var dtos = categories.Select(c => new CategoryDto(
-            c.Id,
-            c.Name,
-            c.Description,
-            c.IsSystemCategory
-        )).ToList();
+        var dtos = categories.Select(CategoryDto.FromEntity).ToList();
 
         return Result.Success(dtos);
     }

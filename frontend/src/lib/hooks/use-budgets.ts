@@ -43,6 +43,21 @@ export function useUpdateBudget() {
   });
 }
 
+export function usePauseBudget() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, isPaused }: { id: string; isPaused: boolean }) => budgetApi.setPaused(id, isPaused),
+    onSuccess: (_, { isPaused }) => {
+      queryClient.invalidateQueries({ queryKey: ['budgets'] });
+      toast.success(isPaused ? 'Budget paused' : 'Budget resumed');
+    },
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Failed to change the budget'));
+    },
+  });
+}
+
 export function useDeleteBudget() {
   const queryClient = useQueryClient();
 

@@ -49,10 +49,11 @@ function TransactionForm({ transaction, onClose }: { transaction: ApiTransaction
           currency: 'USD',
           date: toInputDateTime(transaction.date),
           description: transaction.description,
+          notes: transaction.notes ?? '',
           categoryId: transaction.categoryId,
           type: transaction.type as CreateTransactionInput['type'],
         }
-      : { amount: 0, currency: 'USD', date: nowForInput(), description: '', categoryId: '', type: 'Expense' },
+      : { amount: 0, currency: 'USD', date: nowForInput(), description: '', notes: '', categoryId: '', type: 'Expense' },
   });
 
   const onSubmit = (data: CreateTransactionInput) => {
@@ -129,6 +130,10 @@ function TransactionForm({ transaction, onClose }: { transaction: ApiTransaction
 
           <Field label="Date" error={errors.date?.message}>
             <input type="datetime-local" {...register('date')} className="field" />
+          </Field>
+
+          <Field label="Notes" hint="(optional)" error={errors.notes?.message}>
+            <textarea rows={2} {...register('notes')} className="field h-auto py-2" />
           </Field>
         </div>
 

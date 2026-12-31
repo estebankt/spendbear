@@ -9,5 +9,10 @@ public sealed record TransactionDto(
     DateTime Date,
     string Description,
     Guid CategoryId,
-    TransactionType Type
-);
+    TransactionType Type,
+    string? Notes
+)
+{
+    public static TransactionDto FromEntity(Transaction t) => new(
+        t.Id, t.Amount.Amount, t.Amount.Currency, t.Date, t.Description, t.CategoryId, t.Type, t.Notes);
+}

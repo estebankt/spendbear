@@ -51,23 +51,13 @@ public sealed class UpdateTransactionHandler
             command.Date,
             command.Description,
             command.CategoryId,
-            command.Type
+            command.Type,
+            command.Notes
         );
 
         // Save changes
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        // Map to DTO
-        var dto = new TransactionDto(
-            transaction.Id,
-            transaction.Amount.Amount,
-            transaction.Amount.Currency,
-            transaction.Date,
-            transaction.Description,
-            transaction.CategoryId,
-            transaction.Type
-        );
-
-        return Result.Success(dto);
+        return Result.Success(TransactionDto.FromEntity(transaction));
     }
 }

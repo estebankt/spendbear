@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Spending.Application.Features.Categories.CreateCategory;
+using Spending.Application.Features.Categories.DeleteCategory;
 using Spending.Application.Features.Categories.GetCategories;
+using Spending.Application.Features.Categories.UpdateCategory;
 using Spending.Application.Features.Transactions.CreateTransaction;
 using Spending.Application.Features.Transactions.UpdateTransaction;
 using Spending.Application.Features.Transactions.DeleteTransaction;
@@ -26,6 +28,8 @@ public static class ServiceCollectionExtensions
         // Register category handlers
         services.AddScoped<CreateCategoryHandler>();
         services.AddScoped<GetCategoriesHandler>();
+        services.AddScoped<UpdateCategoryHandler>();
+        services.AddScoped<DeleteCategoryHandler>();
 
         // Register integration event handlers
         services.AddScoped<IEventHandler<StatementImportConfirmedEvent>, StatementImportConfirmedEventHandler>();

@@ -1,5 +1,6 @@
 'use client';
 
+import YourData from '@/components/dashboard/settings/YourData';
 import Card from '@/components/ui/Card';
 import PageHeader from '@/components/ui/PageHeader';
 import { SkeletonRows } from '@/components/ui/Skeleton';
@@ -38,6 +39,8 @@ export default function SettingsPage() {
             </dl>
           )}
         </Card>
+
+        <YourData />
 
         <Card title="Not available yet">
           <ul className="divide-y text-sm">

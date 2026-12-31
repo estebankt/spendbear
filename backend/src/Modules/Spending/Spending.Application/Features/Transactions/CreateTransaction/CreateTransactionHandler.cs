@@ -9,13 +9,16 @@ namespace Spending.Application.Features.Transactions.CreateTransaction;
 public sealed class CreateTransactionHandler
 {
     private readonly ITransactionRepository _transactionRepository;
+    private readonly ICategoryAccessService _categoryAccess;
     private readonly ISpendingUnitOfWork _unitOfWork;
 
     public CreateTransactionHandler(
         ITransactionRepository transactionRepository,
+        ICategoryAccessService categoryAccess,
         ISpendingUnitOfWork unitOfWork)
     {
         _transactionRepository = transactionRepository;
+        _categoryAccess = categoryAccess;
         _unitOfWork = unitOfWork;
     }
 
@@ -41,6 +44,9 @@ public sealed class CreateTransactionHandler
 
         if (transactionResult.IsFailure)
             return Result.Failure<TransactionDto>(transactionResult.Error);
+
+        if (!await _categoryAccess.CanUseAsync(userId, command.CategoryId, cancellationToken))
+            return Result.Failure<TransactionDto>(CategoryErrors.NotAvailable);
 
         // Add to repository
         await _transactionRepository.AddAsync(transactionResult.Value, cancellationToken);

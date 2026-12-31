@@ -1,4 +1,6 @@
 using FluentValidation;
+using Identity.Application.Features.DeleteAccount;
+using Identity.Application.Features.ExportAccount;
 using Identity.Application.Features.GetProfile;
 using Identity.Application.Features.RegisterUser;
 using Identity.Application.Features.UpdateProfile;
@@ -15,6 +17,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<RegisterUserHandler>();
         services.AddScoped<GetProfileHandler>();
         services.AddScoped<UpdateProfileHandler>();
+        services.AddScoped<ExportAccountHandler>();
+        services.AddScoped<DeleteAccountHandler>();
         
         return services;
     }

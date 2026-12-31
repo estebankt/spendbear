@@ -2,7 +2,7 @@ import { cn } from '@/lib/utils';
 import Link from 'next/link';
 
 interface ButtonProps {
-  variant?: 'primary' | 'secondary' | 'ghost';
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
   size?: 'sm' | 'md' | 'lg';
   type?: 'button' | 'submit';
   children: React.ReactNode;
@@ -16,6 +16,7 @@ const VARIANTS = {
   primary: 'bg-accent text-on-accent hover:bg-accent/90',
   secondary: 'border border-control text-ink hover:bg-sunken',
   ghost: 'text-muted hover:bg-sunken hover:text-ink',
+  danger: 'border border-danger text-danger hover:bg-sunken',
 };
 
 const SIZES = {

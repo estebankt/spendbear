@@ -1,8 +1,13 @@
+using FluentValidation;
+using Identity.Application.Features.DeleteAccount;
+using Identity.Application.Features.ExportAccount;
 using Identity.Application.Features.GetProfile;
 using Identity.Application.Features.RegisterUser;
 using Identity.Application.Features.UpdateProfile;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SpendBear.SharedKernel;
+using System.Net.Http.Headers;
 using System.Security.Claims;
 
 namespace Identity.Api.Controllers;
@@ -17,21 +22,33 @@ public class IdentityController : ControllerBase
     private readonly RegisterUserHandler _registerUserHandler;
     private readonly GetProfileHandler _getProfileHandler;
     private readonly UpdateProfileHandler _updateProfileHandler;
+    private readonly ExportAccountHandler _exportAccountHandler;
+    private readonly DeleteAccountHandler _deleteAccountHandler;
+    private readonly IValidator<RegisterUserCommand> _registerValidator;
+    private readonly IValidator<UpdateProfileCommand> _updateValidator;
 
     public IdentityController(
         RegisterUserHandler registerUserHandler,
         GetProfileHandler getProfileHandler,
-        UpdateProfileHandler updateProfileHandler)
+        UpdateProfileHandler updateProfileHandler,
+        ExportAccountHandler exportAccountHandler,
+        DeleteAccountHandler deleteAccountHandler,
+        IValidator<RegisterUserCommand> registerValidator,
+        IValidator<UpdateProfileCommand> updateValidator)
     {
         _registerUserHandler = registerUserHandler;
         _getProfileHandler = getProfileHandler;
         _updateProfileHandler = updateProfileHandler;
+        _exportAccountHandler = exportAccountHandler;
+        _deleteAccountHandler = deleteAccountHandler;
+        _registerValidator = registerValidator;
+        _updateValidator = updateValidator;
     }
 
     /// <summary>
     /// Register a new user in the system
     /// </summary>
-    /// <param name="request">User registration details including email and name</param>
+    /// <param name="request">The user's name. The email comes from Auth0</param>
     /// <returns>The newly created user's ID</returns>
     /// <response code="200">User successfully registered</response>
     /// <response code="400">Invalid registration data or user already exists</response>
@@ -43,7 +60,14 @@ public class IdentityController : ControllerBase
         var auth0Id = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrEmpty(auth0Id)) return Unauthorized();
 
-        var command = new RegisterUserCommand(auth0Id, request.Email, request.FirstName, request.LastName);
+        var accessToken = AuthenticationHeaderValue.TryParse(Request.Headers.Authorization, out var header)
+            ? header.Parameter ?? string.Empty
+            : string.Empty;
+        var command = new RegisterUserCommand(auth0Id, accessToken, request.FirstName, request.LastName);
+        var validation = await _registerValidator.ValidateAsync(command);
+        if (!validation.IsValid)
+            return BadRequest(new Error("User.Invalid", validation.Errors[0].ErrorMessage));
+
 
         var result = await _registerUserHandler.Handle(command);
 
@@ -96,6 +120,10 @@ public class IdentityController : ControllerBase
         if (string.IsNullOrEmpty(auth0Id)) return Unauthorized();
 
         var command = new UpdateProfileCommand(auth0Id, request.FirstName, request.LastName);
+        var validation = await _updateValidator.ValidateAsync(command);
+        if (!validation.IsValid)
+            return BadRequest(new Error("User.Invalid", validation.Errors[0].ErrorMessage));
+
         var result = await _updateProfileHandler.Handle(command);
 
         if (result.IsFailure)
@@ -107,15 +135,49 @@ public class IdentityController : ControllerBase
 
         return Ok();
     }
+
+    /// <summary>
+    /// Download everything stored about the authenticated user
+    /// </summary>
+    /// <response code="200">The user's data as JSON</response>
+    /// <response code="401">Missing or invalid authentication token</response>
+    /// <response code="404">User profile not found</response>
+    [HttpGet("me/export")]
+    [Authorize]
+    public async Task<IActionResult> Export(CancellationToken cancellationToken)
+    {
+        var auth0Id = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(auth0Id)) return Unauthorized();
+
+        var result = await _exportAccountHandler.Handle(auth0Id, cancellationToken);
+        return result.IsFailure ? NotFound(result.Error) : Ok(result.Value);
+    }
+
+    /// <summary>
+    /// Delete the authenticated user and everything stored about them. This cannot be undone.
+    /// </summary>
+    /// <response code="204">Account deleted</response>
+    /// <response code="401">Missing or invalid authentication token</response>
+    /// <response code="404">User profile not found</response>
+    [HttpDelete("me")]
+    [Authorize]
+    public async Task<IActionResult> Delete()
+    {
+        var auth0Id = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(auth0Id)) return Unauthorized();
+
+        // No cancellation: closing the page must not leave the account half deleted
+        var result = await _deleteAccountHandler.Handle(auth0Id);
+        return result.IsFailure ? NotFound(result.Error) : NoContent();
+    }
 }
 
 /// <summary>
 /// User registration request
 /// </summary>
-/// <param name="Email">User's email address</param>
 /// <param name="FirstName">User's first name</param>
 /// <param name="LastName">User's last name</param>
-public record RegisterRequest(string Email, string FirstName, string LastName);
+public record RegisterRequest(string FirstName, string LastName);
 
 /// <summary>
 /// Update profile request

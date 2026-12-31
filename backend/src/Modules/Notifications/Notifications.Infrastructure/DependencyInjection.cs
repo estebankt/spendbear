@@ -25,6 +25,8 @@ public static class DependencyInjection
         services.AddScoped<INotificationRepository, NotificationRepository>();
         services.AddScoped<Notifications.Application.Abstractions.INotificationsUnitOfWork, UnitOfWork>();
 
+        services.AddScoped<IUserDataStore, NotificationsUserDataStore>();
+
         var sendGridApiKey = configuration["SendGrid:ApiKey"];
         if (!string.IsNullOrEmpty(sendGridApiKey))
         {

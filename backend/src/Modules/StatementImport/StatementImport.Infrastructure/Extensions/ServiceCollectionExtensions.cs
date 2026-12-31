@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SpendBear.Infrastructure.Core.Extensions;
+using SpendBear.SharedKernel;
 using StatementImport.Application.Abstractions;
 using StatementImport.Domain.Repositories;
 using StatementImport.Infrastructure.Persistence;
@@ -28,6 +29,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPdfTextExtractor, PdfTextExtractor>();
         services.AddScoped<IStatementParsingService, OpenAiStatementParsingService>();
         services.AddScoped<ICategoryProvider, SpendingCategoryProvider>();
+        services.AddScoped<IUserDataStore, StatementImportUserDataStore>();
+        services.AddHostedService<StoredStatementCleanupService>();
 
         return services;
     }

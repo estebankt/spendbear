@@ -18,7 +18,9 @@ public class CreateTransactionHandlerTests
     {
         _mockRepository = new Mock<ITransactionRepository>();
         _mockUnitOfWork = new Mock<ISpendingUnitOfWork>();
-        _handler = new CreateTransactionHandler(_mockRepository.Object, _mockUnitOfWork.Object);
+        var categories = new Mock<ICategoryAccessService>();
+        categories.Setup(c => c.CanUseAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _handler = new CreateTransactionHandler(_mockRepository.Object, categories.Object, _mockUnitOfWork.Object);
     }
 
     [Fact]

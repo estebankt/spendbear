@@ -6,6 +6,7 @@ using Analytics.Domain.Repositories;
 using Analytics.Infrastructure.Persistence.Repositories;
 using Analytics.Infrastructure.Services;
 using SpendBear.Infrastructure.Core.Extensions;
+using SpendBear.SharedKernel;
 
 namespace Analytics.Infrastructure;
 
@@ -20,6 +21,8 @@ public static class DependencyInjection
 
         services.AddScoped<IAnalyticsUnitOfWork>(sp => sp.GetRequiredService<AnalyticsDbContext>());
         services.AddScoped<IAnalyticSnapshotRepository, AnalyticSnapshotRepository>();
+
+        services.AddScoped<IUserDataStore, AnalyticsUserDataStore>();
 
         services.AddHostedService<AnalyticsReconciliationService>();
 

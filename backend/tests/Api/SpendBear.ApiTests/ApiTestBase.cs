@@ -18,8 +18,7 @@ namespace SpendBear.ApiTests;
 /// </summary>
 public abstract class ApiTestBase : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgresContainer = new PostgreSqlBuilder()
-        .WithImage("postgres:16-alpine")
+    private readonly PostgreSqlContainer _postgresContainer = new PostgreSqlBuilder("postgres:16-alpine")
         .WithDatabase("testdb")
         .WithUsername("testuser")
         .WithPassword("testpass")
@@ -27,6 +26,8 @@ public abstract class ApiTestBase : IAsyncLifetime
 
     protected WebApplicationFactory<Program> Factory = null!;
     protected HttpClient Client = null!;
+
+    protected string ConnectionString => _postgresContainer.GetConnectionString();
 
     public virtual async Task InitializeAsync()
     {
@@ -46,7 +47,9 @@ public abstract class ApiTestBase : IAsyncLifetime
                     {
                         ["ConnectionStrings:DefaultConnection"] = connectionString,
                         // Faster outbox polling for tests
-                        ["Outbox:PollingIntervalMs"] = "200"
+                        ["Outbox:PollingIntervalMs"] = "200",
+                        // All tests are the same user
+                        ["RateLimits:RequestsPerMinute"] = "100000"
                     });
                 });
 

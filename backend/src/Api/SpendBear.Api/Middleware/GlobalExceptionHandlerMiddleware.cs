@@ -132,29 +132,16 @@ public class GlobalExceptionHandlerMiddleware
                 }
             ),
 
-            // General argument exceptions (bad request)
-            ArgumentException argEx => (
-                StatusCode: (int)HttpStatusCode.BadRequest,
+            // The request itself is unusable, such as a body over the size limit
+            BadHttpRequestException badRequestEx => (
+                StatusCode: badRequestEx.StatusCode,
                 ProblemDetails: new ProblemDetails
                 {
-                    Type = "https://tools.ietf.org/html/rfc9110#section-15.5.1",
-                    Title = "Invalid Argument",
-                    Status = (int)HttpStatusCode.BadRequest,
-                    Detail = argEx.Message,
-                    Instance = context.Request.Path,
-                    Extensions = { ["traceId"] = traceId }
-                }
-            ),
-
-            // Invalid operation exceptions (conflict or internal error)
-            InvalidOperationException invalidOpEx => (
-                StatusCode: (int)HttpStatusCode.Conflict,
-                ProblemDetails: new ProblemDetails
-                {
-                    Type = "https://tools.ietf.org/html/rfc9110#section-15.5.10",
-                    Title = "Invalid Operation",
-                    Status = (int)HttpStatusCode.Conflict,
-                    Detail = invalidOpEx.Message,
+                    Title = "Invalid Request",
+                    Status = badRequestEx.StatusCode,
+                    Detail = badRequestEx.StatusCode == StatusCodes.Status413PayloadTooLarge
+                        ? "This is too large to upload."
+                        : "The request could not be read.",
                     Instance = context.Request.Path,
                     Extensions = { ["traceId"] = traceId }
                 }

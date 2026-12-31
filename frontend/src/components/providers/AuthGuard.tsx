@@ -1,6 +1,7 @@
 'use client';
 
 import { useUser } from '@auth0/nextjs-auth0/client';
+import { apiErrorMessage } from '@/lib/api/client';
 import { useCurrentUser, useRegister } from '@/lib/hooks/use-identity';
 import { useEffect, useRef } from 'react';
 import Skeleton from '@/components/ui/Skeleton';
@@ -26,7 +27,6 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     ) {
       attemptedRegister.current = true;
       registerMutation.mutate({
-        email: auth0User.email || '',
         firstName: auth0User.given_name || auth0User.nickname || 'User',
         lastName: auth0User.family_name || '',
       });
@@ -51,7 +51,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
       <StateMessage
         kind="error"
         title="Your profile could not be loaded"
-        description="Reload the page to try again."
+        description={apiErrorMessage(registerMutation.error, 'Reload the page to try again.')}
       />
     );
   }

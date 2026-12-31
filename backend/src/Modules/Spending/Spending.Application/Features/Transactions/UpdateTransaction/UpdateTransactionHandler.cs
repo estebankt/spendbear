@@ -9,13 +9,16 @@ namespace Spending.Application.Features.Transactions.UpdateTransaction;
 public sealed class UpdateTransactionHandler
 {
     private readonly ITransactionRepository _transactionRepository;
+    private readonly ICategoryAccessService _categoryAccess;
     private readonly ISpendingUnitOfWork _unitOfWork;
 
     public UpdateTransactionHandler(
         ITransactionRepository transactionRepository,
+        ICategoryAccessService categoryAccess,
         ISpendingUnitOfWork unitOfWork)
     {
         _transactionRepository = transactionRepository;
+        _categoryAccess = categoryAccess;
         _unitOfWork = unitOfWork;
     }
 
@@ -37,6 +40,10 @@ public sealed class UpdateTransactionHandler
         var moneyResult = Money.Create(command.Amount, command.Currency);
         if (moneyResult.IsFailure)
             return Result.Failure<TransactionDto>(moneyResult.Error);
+
+        if (command.CategoryId != transaction.CategoryId
+            && !await _categoryAccess.CanUseAsync(userId, command.CategoryId, cancellationToken))
+            return Result.Failure<TransactionDto>(CategoryErrors.NotAvailable);
 
         // Update transaction
         transaction.Update(

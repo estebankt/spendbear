@@ -8,13 +8,16 @@ namespace StatementImport.Application.Features.UpdateParsedTransactions;
 public sealed class UpdateParsedTransactionsHandler
 {
     private readonly IStatementUploadRepository _repository;
+    private readonly ICategoryAccessService _categoryAccess;
     private readonly IStatementImportUnitOfWork _unitOfWork;
 
     public UpdateParsedTransactionsHandler(
         IStatementUploadRepository repository,
+        ICategoryAccessService categoryAccess,
         IStatementImportUnitOfWork unitOfWork)
     {
         _repository = repository;
+        _categoryAccess = categoryAccess;
         _unitOfWork = unitOfWork;
     }
 
@@ -30,6 +33,12 @@ public sealed class UpdateParsedTransactionsHandler
 
         if (upload.UserId != userId)
             return Result.Failure<StatementUploadDto>(StatementImportErrors.NotAuthorized);
+
+        foreach (var categoryId in command.Updates.Select(u => u.NewCategoryId).Distinct())
+        {
+            if (!await _categoryAccess.CanUseAsync(userId, categoryId, cancellationToken))
+                return Result.Failure<StatementUploadDto>(CategoryErrors.NotAvailable);
+        }
 
         foreach (var update in command.Updates)
         {

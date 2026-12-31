@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { createTransactionSchema, type CreateTransactionInput } from '@/lib/api/schemas';
@@ -48,18 +48,12 @@ export default function TransactionFormDialog({
     defaultValues: EMPTY_DEFAULTS,
   });
 
-  // Reset form when dialog opens/closes or transaction changes.
-  // `reset` is intentionally omitted from deps — it's a stable RHF reference.
-  // Including it caused the effect to re-fire on every render (because
-  // the inline defaultValues object changed identity each render), which reset
-  // the form while the user was filling it out.
-  const resetRef = useRef(reset);
-  resetRef.current = reset;
-
+  // Fill the form when the dialog opens. EMPTY_DEFAULTS and `reset` keep their identity between
+  // renders, so this doesn't run again and clear what the customer is typing.
   useEffect(() => {
     if (!open) return;
     if (transaction) {
-      resetRef.current({
+      reset({
         amount: transaction.amount,
         currency: transaction.currency,
         date: toInputDateTime(transaction.date),
@@ -68,13 +62,12 @@ export default function TransactionFormDialog({
         type: transaction.type as 'Income' | 'Expense',
       });
     } else {
-      resetRef.current({
+      reset({
         ...EMPTY_DEFAULTS,
         date: nowForInput(),
       });
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, transaction]);
+  }, [open, transaction, reset]);
 
   const onSubmit = (data: CreateTransactionInput) => {
     const payload = {

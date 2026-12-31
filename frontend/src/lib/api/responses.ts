@@ -127,6 +127,8 @@ export const statementUploadSchema = z.object({
   canRetry: z.boolean(),
   /** Rows that could not be used */
   leftOutRows: z.number(),
+  /** Only while it is being read. The percentage is an estimate */
+  progress: z.object({ transactionsFound: z.number(), percent: z.number() }).nullish(),
   parsedTransactions: z.array(parsedTransactionSchema),
 });
 

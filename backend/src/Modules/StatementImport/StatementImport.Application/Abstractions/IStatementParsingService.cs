@@ -8,9 +8,11 @@ public interface IStatementParsingService
     /// Asks the AI for the transactions in a statement. Fails with
     /// <see cref="StatementImportErrors.AiParsingFailed"/> only when trying again later may help.
     /// </summary>
+    /// <param name="onProgress">Called for each transaction that the AI has written so far.</param>
     Task<Result<ParsedStatement>> ParseStatementTextAsync(
         string statementText,
         List<CategoryInfo> availableCategories,
+        Func<ParsingProgress, Task>? onProgress = null,
         CancellationToken cancellationToken = default);
 }
 

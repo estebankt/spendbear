@@ -1,7 +1,10 @@
 using SpendBear.SharedKernel;
 using StatementImport.Domain.Entities;
+using StatementImport.Domain.Enums;
 
 namespace StatementImport.Domain.Repositories;
+
+public sealed record StatementUploadSummary(Guid Id, string OriginalFileName, DateTime UploadedAt, ImportStatus Status, int TransactionCount);
 
 public interface IStatementUploadRepository : IRepository<StatementUpload>
 {
@@ -15,5 +18,6 @@ public interface IStatementUploadRepository : IRepository<StatementUpload>
     /// <summary>Deletes the text of statements that failed before the given moment.</summary>
     Task<int> DeleteTextOfFailedAsync(DateTime uploadedBefore, CancellationToken cancellationToken = default);
 
-    Task<List<StatementUpload>> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken = default);
+    /// <summary>The customer's imports, newest first, without their rows.</summary>
+    Task<List<StatementUploadSummary>> GetSummariesAsync(Guid userId, CancellationToken cancellationToken = default);
 }

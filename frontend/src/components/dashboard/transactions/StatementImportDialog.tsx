@@ -15,8 +15,8 @@ import {
 import Button from '@/components/ui/Button';
 import Dialog from '@/components/ui/Dialog';
 import Icon from '@/components/ui/Icon';
-import { SkeletonRows } from '@/components/ui/Skeleton';
 import StateMessage from '@/components/ui/StateMessage';
+import ImportProgress from './ImportProgress';
 import StatementReviewList, { isIncluded, rowError, type RowEdit, type RowEdits } from './StatementReviewList';
 import { cn, formatDate } from '@/lib/utils';
 import type { ApiStatementUploadSummary } from '@/lib/api/types';
@@ -25,19 +25,17 @@ import type { ApiStatementUploadSummary } from '@/lib/api/types';
 const MAX_FILE_MB = 4;
 
 interface StatementImportDialogProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}
-
-export default function StatementImportDialog({ open, onOpenChange }: StatementImportDialogProps) {
-  // Mounted only while open, so each time starts fresh. Unfinished imports are offered again.
-  return open ? <ImportDialog onClose={() => onOpenChange(false)} /> : null;
+  /** An import to go on with. Without it, the customer chooses a file */
+  initialId: string | null;
+  onClose: () => void;
 }
 
 const plural = (count: number) => `${count} ${count === 1 ? 'transaction' : 'transactions'}`;
 
-function ImportDialog({ onClose }: { onClose: () => void }) {
-  const [uploadId, setUploadId] = useState<string | null>(null);
+/** Mount it only while open, so each time starts fresh. Unfinished imports are offered again. */
+export default function StatementImportDialog({ initialId, onClose }: StatementImportDialogProps) {
+  const [uploadId, setUploadId] = useState(initialId);
+  const [uploadedPercent, setUploadedPercent] = useState(0);
   const [edits, setEdits] = useState<RowEdits>({});
   const [importedCount, setImportedCount] = useState<number | null>(null);
 
@@ -72,7 +70,12 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
         onClose={onClose}
         footer={<Button variant="secondary" size="sm" onClick={onClose}>Close</Button>}
       >
-        <ChooseFile onFile={(file) => uploadMutation.mutate(file, { onSuccess: ({ id }) => setUploadId(id) })} />
+        <ChooseFile
+          onFile={(file) => {
+            setUploadedPercent(0);
+            uploadMutation.mutate({ file, onProgress: setUploadedPercent }, { onSuccess: ({ id }) => setUploadId(id) });
+          }}
+        />
         <UnfinishedImports onOpen={setUploadId} />
       </ImportFrame>
     );
@@ -122,12 +125,7 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
           </>
         }
       >
-        <p className="px-card pt-card text-sm text-muted">
-          {uploadId
-            ? 'This can take a minute or two. You can close this window and come back to it.'
-            : 'Uploading the file.'}
-        </p>
-        <SkeletonRows rows={5} label="Reading your statement" />
+        <ImportProgress uploadedPercent={uploadId ? null : uploadedPercent} reading={upload?.progress ?? null} />
       </ImportFrame>
     );
   }

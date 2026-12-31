@@ -5,7 +5,7 @@ import { refreshMoney } from './refresh-money';
 import { statementImportApi } from '@/lib/api/endpoints';
 import type { ImportStatus, UpdateParsedTransactionsInput } from '@/lib/api/types';
 
-const isParsing = (status?: ImportStatus) => status === 'Uploading' || status === 'Parsing';
+export const isParsing = (status?: ImportStatus) => status === 'Uploading' || status === 'Parsing';
 
 export function useStatementImports(enabled = true) {
   return useQuery({
@@ -32,7 +32,8 @@ export function useUploadStatement() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (file: File) => statementImportApi.upload(file),
+    mutationFn: ({ file, onProgress }: { file: File; onProgress: (percent: number) => void }) =>
+      statementImportApi.upload(file, onProgress),
     onSuccess: (upload) => {
       queryClient.setQueryData(['statement-import', upload.id], upload);
       queryClient.invalidateQueries({ queryKey: ['statement-imports'] });

@@ -191,11 +191,36 @@ namespace StatementImport.Infrastructure.Persistence.Migrations
                     b.ToTable("StatementUploads", "statement_import");
                 });
 
+            modelBuilder.Entity("StatementImport.Infrastructure.Persistence.Configurations.ParsingProgressRow", b =>
+                {
+                    b.Property<Guid>("StatementUploadId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Percent")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TransactionsFound")
+                        .HasColumnType("integer");
+
+                    b.HasKey("StatementUploadId");
+
+                    b.ToTable("ParsingProgress", "statement_import");
+                });
+
             modelBuilder.Entity("StatementImport.Domain.Entities.ParsedTransaction", b =>
                 {
                     b.HasOne("StatementImport.Domain.Entities.StatementUpload", null)
                         .WithMany("ParsedTransactions")
                         .HasForeignKey("StatementUploadId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("StatementImport.Infrastructure.Persistence.Configurations.ParsingProgressRow", b =>
+                {
+                    b.HasOne("StatementImport.Domain.Entities.StatementUpload", null)
+                        .WithOne()
+                        .HasForeignKey("StatementImport.Infrastructure.Persistence.Configurations.ParsingProgressRow", "StatementUploadId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

@@ -128,12 +128,14 @@ export const notificationApi = {
 };
 
 export const statementImportApi = {
-  upload: async (file: File): Promise<ApiStatementUpload> => {
+  /** @param onProgress gets the uploaded part, from 0 to 100 */
+  upload: async (file: File, onProgress: (percent: number) => void): Promise<ApiStatementUpload> => {
     const formData = new FormData();
     formData.append('file', file);
     const { data } = await apiClient.post('/statement-import/upload', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
       timeout: 60000, // Slow connections. The AI works in the background afterwards
+      onUploadProgress: ({ progress }) => onProgress(Math.round((progress ?? 0) * 100)),
     });
     return parseResponse(statementUploadSchema, data);
   },

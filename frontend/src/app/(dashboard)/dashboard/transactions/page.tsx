@@ -18,7 +18,7 @@ import TransactionSummaryCards from '@/components/dashboard/transactions/Transac
 import TransactionFilters from '@/components/dashboard/transactions/TransactionFilters';
 import TransactionList from '@/components/dashboard/transactions/TransactionList';
 import TransactionFormDialog from '@/components/dashboard/transactions/TransactionFormDialog';
-import StatementImportDialog from '@/components/dashboard/transactions/StatementImportDialog';
+import { useImport } from '@/components/providers/ImportProvider';
 import type { ApiTransaction } from '@/lib/api/types';
 
 export default function TransactionsPage() {
@@ -36,7 +36,7 @@ export default function TransactionsPage() {
   // Form dialog state. The dashboard's "Add transaction" button links here with ?new=1
   const [formOpen, setFormOpen] = useState(params.get('new') === '1');
   const [editingTransaction, setEditingTransaction] = useState<ApiTransaction | null>(null);
-  const [importOpen, setImportOpen] = useState(false);
+  const openImport = useImport();
 
   const search = useDebouncedValue(searchQuery.trim());
 
@@ -77,7 +77,7 @@ export default function TransactionsPage() {
           <Icon name="download" />
           {exportCsv.isPending ? 'Preparing...' : 'CSV'}
         </Button>
-        <Button variant="secondary" size="sm" onClick={() => setImportOpen(true)}>
+        <Button variant="secondary" size="sm" onClick={() => openImport()}>
           <Icon name="upload" />
           Import PDF
         </Button>
@@ -152,12 +152,6 @@ export default function TransactionsPage() {
         open={formOpen}
         onOpenChange={setFormOpen}
         transaction={editingTransaction}
-      />
-
-      {/* Statement Import Dialog */}
-      <StatementImportDialog
-        open={importOpen}
-        onOpenChange={setImportOpen}
       />
     </div>
   );

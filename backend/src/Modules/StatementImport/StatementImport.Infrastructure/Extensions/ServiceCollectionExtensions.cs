@@ -24,6 +24,7 @@ public static class ServiceCollectionExtensions
 
         // Register repositories
         services.AddScoped<IStatementUploadRepository, StatementUploadRepository>();
+        services.AddScoped<IParsingProgressStore, ParsingProgressStore>();
 
         // Register services
         services.AddScoped<IPdfTextExtractor, PdfTextExtractor>();

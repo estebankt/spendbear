@@ -12,12 +12,14 @@ namespace StatementImport.Application.Features.ParseStatement;
 public sealed class ParseStatementHandler
 {
     public const int MaxAttempts = 3;
+    private static readonly TimeSpan ProgressInterval = TimeSpan.FromSeconds(1);
 
     private readonly IStatementUploadRepository _repository;
     private readonly IStatementImportUnitOfWork _unitOfWork;
     private readonly IStatementParsingService _parsingService;
     private readonly ICategoryProvider _categoryProvider;
     private readonly StatementReview _review;
+    private readonly IParsingProgressStore _progress;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<ParseStatementHandler> _logger;
 
@@ -27,6 +29,7 @@ public sealed class ParseStatementHandler
         IStatementParsingService parsingService,
         ICategoryProvider categoryProvider,
         StatementReview review,
+        IParsingProgressStore progress,
         TimeProvider timeProvider,
         ILogger<ParseStatementHandler> logger)
     {
@@ -35,6 +38,7 @@ public sealed class ParseStatementHandler
         _parsingService = parsingService;
         _categoryProvider = categoryProvider;
         _review = review;
+        _progress = progress;
         _timeProvider = timeProvider;
         _logger = logger;
     }
@@ -53,7 +57,17 @@ public sealed class ParseStatementHandler
         }
 
         var categories = await _categoryProvider.GetAvailableCategoriesForUserAsync(upload.UserId, cancellationToken);
-        var parsed = await _parsingService.ParseStatementTextAsync(upload.StatementText, categories, cancellationToken);
+
+        // Also clears what an earlier attempt got to
+        await SaveProgressAsync(uploadId, new ParsingProgress(0, 0), cancellationToken);
+        var savedAt = _timeProvider.GetTimestamp();
+        var parsed = await _parsingService.ParseStatementTextAsync(upload.StatementText, categories, async progress =>
+        {
+            if (_timeProvider.GetElapsedTime(savedAt) < ProgressInterval)
+                return;
+            await SaveProgressAsync(uploadId, progress, cancellationToken);
+            savedAt = _timeProvider.GetTimestamp();
+        }, cancellationToken);
         if (parsed.IsFailure)
         {
             if (parsed.Error == StatementImportErrors.AiParsingFailed && upload.ParseAttempts < MaxAttempts)
@@ -99,6 +113,19 @@ public sealed class ParseStatementHandler
 
         upload.CompleteParsing(rows, parsed.Value.LeftOutRows);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task SaveProgressAsync(Guid uploadId, ParsingProgress progress, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _progress.SaveAsync(uploadId, progress, cancellationToken);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Only the progress bar depends on it
+            _logger.LogWarning(ex, "The progress of statement {UploadId} could not be saved", uploadId);
+        }
     }
 
     private async Task FailAsync(StatementUpload upload, Error error, CancellationToken cancellationToken)

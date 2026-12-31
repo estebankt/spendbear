@@ -4,6 +4,7 @@ import {
   categorySchema,
   monthlySummarySchema,
   notificationPageSchema,
+  rangeSummarySchema,
   statementUploadSchema,
   statementUploadSummarySchema,
   transactionPageSchema,
@@ -15,6 +16,7 @@ import type {
   ApiCategory,
   ApiMonthlySummary,
   ApiNotificationPage,
+  ApiRangeSummary,
   ApiStatementUpload,
   ApiStatementUploadSummary,
   ApiTransaction,
@@ -25,6 +27,7 @@ import type {
   TransactionListParams,
   UpdateParsedTransactionsInput,
 } from './types';
+import type { DateRange } from '@/lib/dates';
 import type {
   CreateTransactionInput,
   UpdateTransactionInput,
@@ -55,6 +58,11 @@ export const transactionApi = {
   list: async (params?: TransactionListParams): Promise<ApiTransactionPage> => {
     const { data } = await apiClient.get('/transactions', { params });
     return parseResponse(transactionPageSchema, data);
+  },
+  exportCsv: async (params: TransactionListParams): Promise<Blob> => {
+    const { data } = await apiClient.get('/transactions/export', { params, responseType: 'text', timeout: 60000 });
+    // The mark at the start tells Excel that the text is UTF-8
+    return new Blob(['\ufeff', data], { type: 'text/csv;charset=utf-8' });
   },
   create: async (input: CreateTransactionInput): Promise<ApiTransaction> => {
     const { data } = await apiClient.post('/transactions', input);
@@ -103,6 +111,10 @@ export const analyticsApi = {
     });
     return parseResponse(monthlySummarySchema, data);
   },
+  rangeSummary: async ({ from, to }: DateRange): Promise<ApiRangeSummary> => {
+    const { data } = await apiClient.get('/analytics/summary', { params: { from, to } });
+    return parseResponse(rangeSummarySchema, data);
+  },
 };
 
 export const notificationApi = {
@@ -116,12 +128,14 @@ export const notificationApi = {
 };
 
 export const statementImportApi = {
-  upload: async (file: File): Promise<ApiStatementUpload> => {
+  /** @param onProgress gets the uploaded part, from 0 to 100 */
+  upload: async (file: File, onProgress: (percent: number) => void): Promise<ApiStatementUpload> => {
     const formData = new FormData();
     formData.append('file', file);
     const { data } = await apiClient.post('/statement-import/upload', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
       timeout: 60000, // Slow connections. The AI works in the background afterwards
+      onUploadProgress: ({ progress }) => onProgress(Math.round((progress ?? 0) * 100)),
     });
     return parseResponse(statementUploadSchema, data);
   },

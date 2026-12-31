@@ -46,7 +46,7 @@ https.createServer(tls, async (request, response) => {
       return json({ sub, email: `${sub.split('|')[1]}@example.com`, email_verified: !sub.includes('unverified') });
     }
     case '/v1/chat/completions':
-      return answerAsOpenAi(body, json);
+      return answerAsOpenAi(body, json, response);
     default:
       response.writeHead(200, { 'content-type': 'text/html' });
       response.end('<h1>Stand-in for Auth0</h1>');
@@ -54,7 +54,7 @@ https.createServer(tls, async (request, response) => {
 }).listen(9443, '127.0.0.1');
 
 /** A statement line is "ROW date|description|amount|currency". "FAIL-ONCE id" is refused the first time. */
-async function answerAsOpenAi(body, json) {
+async function answerAsOpenAi(body, json, response) {
   const statement = JSON.parse(body).messages.at(-1).content;
   const failure = statement.match(/FAIL-ONCE \S+/)?.[0];
   if (failure && !failedOnce.has(failure)) {
@@ -62,15 +62,22 @@ async function answerAsOpenAi(body, json) {
     return json({ error: { message: 'The model does not exist', type: 'invalid_request_error', code: 'model_not_found' } }, 404);
   }
 
-  await new Promise((resolve) => setTimeout(resolve, 1500));
+  // Like OpenAI, it writes the answer bit by bit
+  const send = (content, finish_reason = null) => {
+    const choices = [{ index: 0, finish_reason, delta: { role: 'assistant', content } }];
+    response.write(`data: ${JSON.stringify({ id: 'test', object: 'chat.completion.chunk', created: 1, model: 'test', choices })}\n\n`);
+  };
+  response.writeHead(200, { 'content-type': 'text/event-stream' });
+  send('{"transactions": [');
   const transactions = [...statement.matchAll(/ROW ([^|]+)\|([^|]+)\|([^|]+)\|([A-Z]{3})/g)].map(
     ([, date, description, amount, currency]) => ({
       date, description, amount: Number(amount), currency, suggestedCategoryName: 'Groceries', originalText: description,
     })
   );
-  return json({
-    id: 'test', object: 'chat.completion', created: 1, model: 'test',
-    choices: [{ index: 0, finish_reason: 'stop', message: { role: 'assistant', content: JSON.stringify({ transactions }) } }],
-    usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
-  });
+  for (const [index, transaction] of transactions.entries()) {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    send((index > 0 ? ',' : '') + JSON.stringify(transaction));
+  }
+  send(']}', 'stop');
+  response.end('data: [DONE]\n\n');
 }

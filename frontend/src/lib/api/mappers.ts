@@ -106,29 +106,28 @@ export function mapBudget(
   };
 }
 
+/** Categories by amount, largest first. */
+export function mapCategoryAmounts(amounts: Record<string, number>, categories: ApiCategory[]): CategoryBreakdown[] {
+  const total = Object.values(amounts).reduce((sum, amount) => sum + amount, 0);
+  return Object.entries(amounts)
+    .map(([categoryId, amount]) => {
+      const category = categories.find((c) => c.id === categoryId)?.name || 'Unknown';
+      return {
+        category,
+        categoryId,
+        amount,
+        percentage: total > 0 ? (amount / total) * 100 : 0,
+        ...getCategoryDisplay(category),
+      };
+    })
+    .sort((a, b) => b.amount - a.amount);
+}
+
 export function mapMonthlySummary(
   s: ApiMonthlySummary,
   categories: ApiCategory[]
 ): MonthlyAnalytics {
-  const totalSpending = s.totalExpense;
-  const entries = Object.entries(s.spendingByCategory);
-
-  const categoryBreakdown: CategoryBreakdown[] = entries
-    .map(([categoryId, amount]) => {
-      const category = categories.find((c) => c.id === categoryId);
-      const categoryName = category?.name || 'Unknown';
-      const display = getCategoryDisplay(categoryName);
-      return {
-        category: categoryName,
-        categoryId,
-        amount,
-        percentage: totalSpending > 0 ? (amount / totalSpending) * 100 : 0,
-        color: display.color,
-        icon: display.icon,
-      };
-    })
-    .sort((a, b) => b.amount - a.amount);
-
+  const categoryBreakdown = mapCategoryAmounts(s.spendingByCategory, categories);
   const topCategories = categoryBreakdown.slice(0, 5);
 
   return {

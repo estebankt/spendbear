@@ -10,8 +10,14 @@ public sealed record StatementUploadDto(
     string? ErrorMessage,
     bool CanRetry,
     int LeftOutRows,
-    List<ParsedTransactionDto> ParsedTransactions
+    List<ParsedTransactionDto> ParsedTransactions,
+    ParsingProgressDto? Progress = null
 );
+
+/// <summary>How far the AI is. Only while the status is Parsing.</summary>
+/// <param name="TransactionsFound">Before leaving out totals and unusable rows.</param>
+/// <param name="Percent">An estimate: how far into the statement the latest transaction is.</param>
+public sealed record ParsingProgressDto(int TransactionsFound, int Percent);
 
 public sealed record ParsedTransactionDto(
     Guid Id,

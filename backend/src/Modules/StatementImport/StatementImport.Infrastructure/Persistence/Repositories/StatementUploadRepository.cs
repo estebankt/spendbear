@@ -46,12 +46,10 @@ public class StatementUploadRepository : BaseRepository<StatementUpload>, IState
             .ExecuteUpdateAsync(set => set.SetProperty(s => s.StatementText, (string?)null), cancellationToken);
     }
 
-    public async Task<List<StatementUpload>> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken = default)
-    {
-        return await _context.Set<StatementUpload>()
-            .Include(s => s.ParsedTransactions)
+    public Task<List<StatementUploadSummary>> GetSummariesAsync(Guid userId, CancellationToken cancellationToken = default)
+        => _context.Set<StatementUpload>()
             .Where(s => s.UserId == userId)
             .OrderByDescending(s => s.UploadedAt)
+            .Select(s => new StatementUploadSummary(s.Id, s.OriginalFileName, s.UploadedAt, s.Status, s.ParsedTransactions.Count))
             .ToListAsync(cancellationToken);
-    }
 }

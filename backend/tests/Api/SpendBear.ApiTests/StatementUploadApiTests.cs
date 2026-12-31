@@ -72,6 +72,25 @@ public class StatementUploadApiTests : ApiTestBase
     }
 
     [Fact]
+    public async Task Progress_IsShownWhileParsing_AndDoesNotGetInTheWay()
+    {
+        _ai.Rows = [Row(5, "Coffee", 4.50m)];
+        _ai.Progress = [new(3, 40), new(7, 90)];
+        _ai.Delay = TimeSpan.FromSeconds(1);
+        var id = Id(await (await PostAsync(PdfWith("COFFEE 4.50"))).Content.ReadFromJsonAsync<JsonElement>());
+
+        await UntilAsync(async () => (await _client.GetFromJsonAsync<JsonElement>($"/api/statement-import/{id}")).GetProperty("progress")
+            is { ValueKind: JsonValueKind.Object } progress && progress.GetProperty("transactionsFound").GetInt32() == 7
+            && progress.GetProperty("percent").GetInt32() == 90);
+
+        var upload = await WaitAsync(id);
+        upload.GetProperty("status").GetString().Should().Be("PendingReview", "saving progress must not count as a change by the customer");
+        upload.GetProperty("progress").ValueKind.Should().Be(JsonValueKind.Null);
+        var list = await _client.GetFromJsonAsync<JsonElement>("/api/statement-import");
+        list[0].GetProperty("transactionCount").GetInt32().Should().Be(1);
+    }
+
+    [Fact]
     public async Task TemporaryAiFailure_IsTriedAgain()
     {
         _ai.Failures.Enqueue(StatementImportErrors.AiParsingFailed);
@@ -276,14 +295,23 @@ public class StatementUploadApiTests : ApiTestBase
         public string? LastText { get; private set; }
         public List<RawParsedTransaction> Rows { get; set; } = [];
         public int LeftOut { get; set; }
+        public List<ParsingProgress> Progress { get; set; } = [];
         public TimeSpan Delay { get; set; }
         public ConcurrentQueue<Error> Failures { get; } = new();
 
         public async Task<Result<ParsedStatement>> ParseStatementTextAsync(
-            string statementText, List<CategoryInfo> availableCategories, CancellationToken cancellationToken = default)
+            string statementText,
+            List<CategoryInfo> availableCategories,
+            Func<ParsingProgress, Task>? onProgress = null,
+            CancellationToken cancellationToken = default)
         {
             Interlocked.Increment(ref _calls);
             LastText = statementText;
+            foreach (var progress in Progress)
+            {
+                await Task.Delay(1100, cancellationToken); // Saved at most once a second
+                await onProgress!(progress);
+            }
             await Task.Delay(Delay, cancellationToken);
             return Failures.TryDequeue(out var error)
                 ? Result.Failure<ParsedStatement>(error)

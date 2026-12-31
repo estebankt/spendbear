@@ -68,6 +68,34 @@ public sealed class TransactionReadService : ITransactionReadService
             .ToList();
     }
 
+    public async Task<List<DailyCategoryTotal>> GetDailyTotalsAsync(
+        Guid userId,
+        DateOnly from,
+        DateOnly to,
+        CancellationToken cancellationToken)
+    {
+        var start = from.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var end = to.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+
+        var totals = await _dbContext.Set<Spending.Domain.Entities.Transaction>()
+            .AsNoTracking()
+            .Where(t => t.UserId == userId
+                && t.Amount.Currency.ToUpper() == Currencies.Supported
+                && t.Date >= start
+                && t.Date < end)
+            .GroupBy(t => new { t.Date.Year, t.Date.Month, t.Date.Day, t.CategoryId, t.Type })
+            .Select(g => new { g.Key, Total = g.Sum(t => t.Amount.Amount) })
+            .ToListAsync(cancellationToken);
+
+        return totals
+            .Select(t => new DailyCategoryTotal(
+                new DateOnly(t.Key.Year, t.Key.Month, t.Key.Day),
+                t.Key.CategoryId,
+                t.Key.Type == Spending.Domain.Entities.TransactionType.Income,
+                t.Total))
+            .ToList();
+    }
+
     public async Task<decimal> GetExpenseTotalAsync(
         Guid userId,
         string currency,

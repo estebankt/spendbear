@@ -73,6 +73,22 @@ export const monthlySummarySchema = z.object({
   incomeByCategory: z.record(z.string(), z.number()),
 });
 
+const periodTotalsSchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  totalIncome: z.number(),
+  totalExpense: z.number(),
+  spendingByCategory: z.record(z.string(), z.number()),
+});
+
+export const rangeSummarySchema = z.object({
+  current: periodTotalsSchema,
+  /** The earlier period to compare with */
+  previous: periodTotalsSchema,
+  /** Only days with spending */
+  dailySpending: z.array(z.object({ date: z.string(), amount: z.number() })),
+});
+
 // New types and statuses may be added, and the page handles any
 export const notificationSchema = z.object({
   id: z.string(),
@@ -111,6 +127,8 @@ export const statementUploadSchema = z.object({
   canRetry: z.boolean(),
   /** Rows that could not be used */
   leftOutRows: z.number(),
+  /** Only while it is being read. The percentage is an estimate */
+  progress: z.object({ transactionsFound: z.number(), percent: z.number() }).nullish(),
   parsedTransactions: z.array(parsedTransactionSchema),
 });
 
@@ -128,6 +146,7 @@ export type ApiTransaction = z.infer<typeof transactionSchema>;
 export type ApiTransactionPage = z.infer<typeof transactionPageSchema>;
 export type ApiBudget = z.infer<typeof budgetSchema>;
 export type ApiMonthlySummary = z.infer<typeof monthlySummarySchema>;
+export type ApiRangeSummary = z.infer<typeof rangeSummarySchema>;
 export type ApiNotification = z.infer<typeof notificationSchema>;
 export type ApiNotificationPage = z.infer<typeof notificationPageSchema>;
 export type ImportStatus = z.infer<typeof importStatusSchema>;

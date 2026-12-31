@@ -16,20 +16,28 @@ test('a statement is reviewed, corrected and imported once', async ({ page, cust
   const statement = pdf([row(5, 'Coffee Shop', '4.50'), row(6, 'Markt', '52.10'), row(7, 'Paris Cafe', '9.00', 'EUR')]);
   await choose(page, statement);
 
-  // Closing the window doesn't stop it
+  await expect(page.getByText(/^[12] transactions? found so far, about \d+% through$/)).toBeVisible();
+
+  // Closing the window doesn't stop it, and every page says when it is ready
   await page.getByRole('button', { name: 'Close and continue later' }).click();
-  await page.getByRole('button', { name: 'Import PDF' }).click();
-  await expect(page.getByText('ready to review')).toBeVisible();
-  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  await page.getByRole('link', { name: 'Budgets' }).click();
+  await expect(page.getByText('Reading statement.pdf')).toBeVisible();
+  await expect(page.getByText('statement.pdf is ready to review')).toBeVisible();
+  await page.getByRole('button', { name: 'Review' }).click();
 
   await expect(page.getByText('1 more line could not be used')).toBeVisible();
   await page.getByLabel('Description of Markt').fill('Market');
   await page.getByRole('button', { name: 'Import 2 transactions' }).click();
   await expect(page.getByText('2 transactions imported')).toBeVisible();
   await page.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('link', { name: 'Transactions' }).click();
   await expect(page.getByRole('cell', { name: 'Market', exact: true })).toBeVisible();
 
+  // An unfinished import can also be opened from the import window
   await choose(page, statement);
+  await page.getByRole('button', { name: 'Close and continue later' }).click();
+  await page.getByRole('button', { name: 'Import PDF' }).click();
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
   await expect(page.getByLabel('Import Coffee Shop')).not.toBeChecked();
   await expect(page.getByRole('button', { name: 'Import 1 transaction' })).toBeVisible();
 });

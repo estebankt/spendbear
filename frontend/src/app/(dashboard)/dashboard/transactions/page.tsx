@@ -1,9 +1,10 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { useSearchParams } from 'next/navigation';
 import { TransactionType } from '@/lib/types';
-import { useTransactions } from '@/lib/hooks/use-transactions';
+import { useExportTransactions, useTransactions } from '@/lib/hooks/use-transactions';
+import { useUrlParams } from '@/lib/hooks/use-url-params';
+import { isCalendarDate } from '@/lib/dates';
 import { useDebouncedValue } from '@/lib/hooks/use-debounced-value';
 import { useCategories } from '@/lib/hooks/use-categories';
 import { mapTransaction } from '@/lib/api/mappers';
@@ -17,33 +18,37 @@ import TransactionSummaryCards from '@/components/dashboard/transactions/Transac
 import TransactionFilters from '@/components/dashboard/transactions/TransactionFilters';
 import TransactionList from '@/components/dashboard/transactions/TransactionList';
 import TransactionFormDialog from '@/components/dashboard/transactions/TransactionFormDialog';
-import StatementImportDialog from '@/components/dashboard/transactions/StatementImportDialog';
+import { useImport } from '@/components/providers/ImportProvider';
 import type { ApiTransaction } from '@/lib/api/types';
 
 export default function TransactionsPage() {
-  // Filter states
+  // Analytics links here with these set
+  const [params, setParams] = useUrlParams();
+  const selectedCategory = params.get('category') ?? 'all';
+  const selectedType = Object.values(TransactionType).find((type) => type === params.get('type')) ?? 'all';
+  const from = params.get('from');
+  const to = params.get('to');
+  const range = isCalendarDate(from) && isCalendarDate(to) && from <= to ? { from, to } : null;
+
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('all');
-  const [selectedType, setSelectedType] = useState<TransactionType | 'all'>('all');
   const [pageNumber, setPageNumber] = useState(1);
 
   // Form dialog state. The dashboard's "Add transaction" button links here with ?new=1
-  const searchParams = useSearchParams();
-  const [formOpen, setFormOpen] = useState(searchParams.get('new') === '1');
+  const [formOpen, setFormOpen] = useState(params.get('new') === '1');
   const [editingTransaction, setEditingTransaction] = useState<ApiTransaction | null>(null);
-  const [importOpen, setImportOpen] = useState(false);
+  const openImport = useImport();
 
   const search = useDebouncedValue(searchQuery.trim());
 
-  const apiParams = useMemo(() => ({
-    pageNumber,
-    pageSize: 50,
+  const filters = {
     ...(selectedCategory !== 'all' && { categoryId: selectedCategory }),
     ...(selectedType !== 'all' && { type: selectedType }),
+    ...(range && { startDate: range.from, endDate: range.to }),
     ...(search && { search }),
-  }), [pageNumber, selectedCategory, selectedType, search]);
+  };
 
-  const query = useTransactions(apiParams);
+  const query = useTransactions({ pageNumber, pageSize: 50, ...filters });
+  const exportCsv = useExportTransactions();
   const { data: transactionsData, isLoading, isPlaceholderData } = query;
   const categoriesQuery = useCategories();
   const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data]);
@@ -63,7 +68,16 @@ export default function TransactionsPage() {
   return (
     <div className="mx-auto max-w-7xl">
       <PageHeader title="Transactions">
-        <Button variant="secondary" size="sm" onClick={() => setImportOpen(true)}>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => exportCsv.mutate(filters)}
+          disabled={exportCsv.isPending || !transactionsData?.totalCount}
+        >
+          <Icon name="download" />
+          {exportCsv.isPending ? 'Preparing...' : 'CSV'}
+        </Button>
+        <Button variant="secondary" size="sm" onClick={() => openImport()}>
           <Icon name="upload" />
           Import PDF
         </Button>
@@ -88,9 +102,11 @@ export default function TransactionsPage() {
         searchQuery={searchQuery}
         onSearchChange={(value) => { setSearchQuery(value); setPageNumber(1); }}
         selectedCategory={selectedCategory}
-        onCategoryChange={(cat) => { setSelectedCategory(cat); setPageNumber(1); }}
+        onCategoryChange={(category) => { setParams({ category: category === 'all' ? null : category }); setPageNumber(1); }}
         selectedType={selectedType}
-        onTypeChange={(type) => { setSelectedType(type); setPageNumber(1); }}
+        onTypeChange={(type) => { setParams({ type: type === 'all' ? null : type }); setPageNumber(1); }}
+        range={range}
+        onRangeChange={(next) => { setParams({ from: next?.from ?? null, to: next?.to ?? null }); setPageNumber(1); }}
       />
 
       {/* Loading/Error States */}
@@ -136,12 +152,6 @@ export default function TransactionsPage() {
         open={formOpen}
         onOpenChange={setFormOpen}
         transaction={editingTransaction}
-      />
-
-      {/* Statement Import Dialog */}
-      <StatementImportDialog
-        open={importOpen}
-        onOpenChange={setImportOpen}
       />
     </div>
   );

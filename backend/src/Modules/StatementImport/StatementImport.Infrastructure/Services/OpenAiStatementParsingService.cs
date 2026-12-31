@@ -31,6 +31,7 @@ public class OpenAiStatementParsingService : IStatementParsingService
     public async Task<Result<ParsedStatement>> ParseStatementTextAsync(
         string statementText,
         List<CategoryInfo> availableCategories,
+        Func<ParsingProgress, Task>? onProgress = null,
         CancellationToken cancellationToken = default)
     {
         var model = _configuration["OpenAI:Model"] is { Length: > 0 } configured ? configured : DefaultModel;
@@ -112,16 +113,30 @@ public class OpenAiStatementParsingService : IStatementParsingService
                 new UserChatMessage(userPrompt)
             };
 
-            var completion = (await client.CompleteChatAsync(messages, options, cancellationToken)).Value;
+            // NetworkTimeout only limits the wait for the next part of the answer
+            using var timeLimit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeLimit.CancelAfter(Timeout);
 
-            if (completion.FinishReason == ChatFinishReason.Length)
+            var answer = new AnswerProgress(statementText);
+            ChatFinishReason? finishReason = null;
+            await foreach (var update in client.CompleteChatStreamingAsync(messages, options, timeLimit.Token))
+            {
+                finishReason = update.FinishReason ?? finishReason;
+                foreach (var part in update.ContentUpdate)
+                {
+                    if (answer.Append(part.Text) && onProgress is not null)
+                        await onProgress(answer.Current);
+                }
+            }
+
+            if (finishReason == ChatFinishReason.Length)
             {
                 _logger.LogWarning("OpenAI's answer to {Length} characters of statement text was cut off", statementText.Length);
                 return Result.Failure<ParsedStatement>(StatementImportErrors.StatementTooLong);
             }
 
             var parsed = AiAnswerReader.Read(
-                completion.Content.Count > 0 ? completion.Content[0].Text : string.Empty,
+                answer.Text,
                 statementText,
                 DateTime.UtcNow);
 

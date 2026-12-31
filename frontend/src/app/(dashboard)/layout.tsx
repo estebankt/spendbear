@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import Sidebar from '@/components/dashboard/Sidebar';
 import MobileNav from '@/components/dashboard/MobileNav';
 import AuthGuard from '@/components/providers/AuthGuard';
+import ImportProvider from '@/components/providers/ImportProvider';
 
 export default async function DashboardLayout({
   children,
@@ -20,7 +21,9 @@ export default async function DashboardLayout({
       <Sidebar user={session.user} />
 
       <main className="min-h-0 min-w-0 flex-1 overflow-y-auto px-gutter py-section">
-        <AuthGuard>{children}</AuthGuard>
+        <AuthGuard>
+          <ImportProvider>{children}</ImportProvider>
+        </AuthGuard>
       </main>
 
       <MobileNav />

@@ -17,14 +17,14 @@ public sealed class GetUserImportsHandler
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        var uploads = await _repository.GetByUserIdAsync(userId, cancellationToken);
+        var uploads = await _repository.GetSummariesAsync(userId, cancellationToken);
 
         var dtos = uploads.Select(u => new StatementUploadSummaryDto(
             u.Id,
             u.OriginalFileName,
             u.UploadedAt,
             u.Status,
-            u.ParsedTransactions.Count
+            u.TransactionCount
         )).ToList();
 
         return Result.Success(dtos);

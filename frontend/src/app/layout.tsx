@@ -8,9 +8,6 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "SpendBear - Know where your money went",
   description: "A free expense tracker. Log what you spend or import a PDF statement, set budgets, and see each month broken down by category.",
-  icons: {
-    icon: '/logo.png',
-  },
 };
 
 export default function RootLayout({

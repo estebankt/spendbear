@@ -49,4 +49,9 @@ public class TransactionRepository : BaseRepository<Transaction>, ITransactionRe
 
         return (items, totalCount);
     }
+
+    public Task<bool> ImportExistsAsync(Guid importId, CancellationToken cancellationToken = default)
+    {
+        return _context.Set<Transaction>().AnyAsync(t => t.ImportId == importId, cancellationToken);
+    }
 }

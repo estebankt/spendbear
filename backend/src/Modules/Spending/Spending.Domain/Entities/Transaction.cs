@@ -13,6 +13,12 @@ public class Transaction : AggregateRoot
     public Guid UserId { get; private set; }
     public TransactionType Type { get; private set; }
 
+    /// <summary>The statement import this came from. Null = entered by hand.</summary>
+    public Guid? ImportId { get; private set; }
+
+    /// <summary>Position in that import. With ImportId it is unique, so an import can't be added twice.</summary>
+    public int? ImportRow { get; private set; }
+
     private Transaction() { }
 
     private Transaction(Money amount, DateTime date, string description, Guid categoryId, Guid userId, TransactionType type)
@@ -50,6 +56,19 @@ public class Transaction : AggregateRoot
         ));
 
         return Result.Success(transaction);
+    }
+
+    public static Result<Transaction> CreateImported(
+        Guid importId, int importRow, Money amount, DateTime date, string description, Guid categoryId, Guid userId, TransactionType type)
+    {
+        var result = Create(amount, date, description, categoryId, userId, type);
+        if (result.IsSuccess)
+        {
+            result.Value.ImportId = importId;
+            result.Value.ImportRow = importRow;
+        }
+
+        return result;
     }
 
     public void Update(Money amount, DateTime date, string description, Guid categoryId, TransactionType type)

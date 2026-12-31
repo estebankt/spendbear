@@ -14,4 +14,6 @@ public interface ITransactionRepository : IRepository<Transaction>
         int pageNumber,
         int pageSize,
         CancellationToken cancellationToken = default);
+
+    Task<bool> ImportExistsAsync(Guid importId, CancellationToken cancellationToken = default);
 }

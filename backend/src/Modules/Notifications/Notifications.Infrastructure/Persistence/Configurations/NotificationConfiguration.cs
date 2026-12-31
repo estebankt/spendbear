@@ -51,7 +51,7 @@ internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notif
             .IsRequired(false);
 
         builder.Property(n => n.FailureReason)
-            .HasMaxLength(500)
+            .HasMaxLength(Notification.MaxFailureReasonLength)
             .IsRequired(false);
 
         builder.Property(n => n.Metadata)
@@ -70,6 +70,7 @@ internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notif
         builder.HasIndex(n => new { n.UserId, n.Status });
         builder.HasIndex(n => new { n.UserId, n.Type });
         builder.HasIndex(n => n.CreatedAt);
+        builder.HasIndex(n => n.SourceEventId).IsUnique();
 
         builder.Ignore(n => n.DomainEvents);
     }

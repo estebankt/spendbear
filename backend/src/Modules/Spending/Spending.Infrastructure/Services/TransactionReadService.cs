@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore;
 using Spending.Infrastructure.Data;
 using SpendBear.SharedKernel;
@@ -14,27 +13,34 @@ public sealed class TransactionReadService : ITransactionReadService
         _dbContext = dbContext;
     }
 
-    public async IAsyncEnumerable<TransactionReadModel> GetAllTransactionsAsync(
+    public async Task<List<MonthlyCategoryTotal>> GetMonthlyTotalsAsync(
         Guid userId,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
+        DateOnly? month,
+        CancellationToken cancellationToken)
     {
         var transactions = _dbContext.Set<Spending.Domain.Entities.Transaction>()
             .AsNoTracking()
-            .Where(t => t.UserId == userId)
-            .OrderBy(t => t.Date)
-            .AsAsyncEnumerable();
+            .Where(t => t.UserId == userId);
 
-        await foreach (var t in transactions.WithCancellation(cancellationToken))
+        if (month.HasValue)
         {
-            yield return new TransactionReadModel(
-                t.Id,
-                t.UserId,
-                t.Amount.Amount,
-                t.Amount.Currency,
-                (int)t.Type,
-                t.CategoryId,
-                t.Date);
+            var from = month.Value.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+            var to = from.AddMonths(1);
+            transactions = transactions.Where(t => t.Date >= from && t.Date < to);
         }
+
+        var totals = await transactions
+            .GroupBy(t => new { t.Date.Year, t.Date.Month, t.CategoryId, t.Type })
+            .Select(g => new { g.Key, Total = g.Sum(t => t.Amount.Amount) })
+            .ToListAsync(cancellationToken);
+
+        return totals
+            .Select(t => new MonthlyCategoryTotal(
+                new DateOnly(t.Key.Year, t.Key.Month, 1),
+                t.Key.CategoryId,
+                t.Key.Type == Spending.Domain.Entities.TransactionType.Income,
+                t.Total))
+            .ToList();
     }
 
     public async Task<decimal> GetExpenseTotalAsync(

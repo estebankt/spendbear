@@ -203,6 +203,13 @@ try
 
     app.MapControllers();
 
+    // For an uptime monitor: answers 503 when events failed for good or are stuck.
+    // Kept apart from /health, which decides whether a deployment is up.
+    app.MapHealthChecks("/health/events", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+    {
+        Predicate = check => check.Tags.Contains("events")
+    });
+
     // Health check endpoint for deployment smoke tests
     app.MapGet("/health", () => Results.Ok(new { status = "healthy", timestamp = DateTime.UtcNow }));
 

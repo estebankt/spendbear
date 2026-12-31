@@ -7,23 +7,17 @@ using SpendBear.SharedKernel;
 
 namespace Notifications.Application.Features.EventHandlers;
 
-public sealed class BudgetWarningEventHandler : IEventHandler<BudgetWarningEvent>
+public sealed class BudgetWarningEventHandler : BudgetAlertHandler, IEventHandler<BudgetWarningEvent>
 {
-    private readonly INotificationRepository _notificationRepository;
-    private readonly IEmailService _emailService;
-    private readonly INotificationsUnitOfWork _unitOfWork;
-
     public BudgetWarningEventHandler(
         INotificationRepository notificationRepository,
         IEmailService emailService,
         INotificationsUnitOfWork unitOfWork)
+        : base(notificationRepository, emailService, unitOfWork)
     {
-        _notificationRepository = notificationRepository;
-        _emailService = emailService;
-        _unitOfWork = unitOfWork;
     }
 
-    public async Task Handle(BudgetWarningEvent @event, CancellationToken cancellationToken = default)
+    public Task Handle(BudgetWarningEvent @event, CancellationToken cancellationToken = default)
     {
         var metadata = new Dictionary<string, string>
         {
@@ -39,39 +33,20 @@ public sealed class BudgetWarningEventHandler : IEventHandler<BudgetWarningEvent
         var message = $"You have spent ${@event.CurrentSpent:F2} of your ${@event.BudgetAmount:F2} budget for {@event.BudgetName}. " +
                      $"You are at {@event.PercentageUsed:F1}% of your budget limit.";
 
-        var notificationResult = Domain.Entities.Notification.Create(
+        return NotifyAsync(
+            @event.EventId,
             @event.UserId,
             NotificationType.BudgetWarning,
-            NotificationChannel.Email,
             title,
             message,
-            metadata
-        );
-
-        if (notificationResult.IsFailure)
-            return;
-
-        var notification = notificationResult.Value;
-
-        try
-        {
-            await _emailService.SendBudgetWarningEmailAsync(
+            metadata,
+            email => email.SendBudgetWarningEmailAsync(
                 @event.UserId,
                 @event.BudgetName,
                 @event.BudgetAmount,
                 @event.CurrentSpent,
                 @event.PercentageUsed,
-                cancellationToken
-            );
-
-            notification.MarkAsSent();
-        }
-        catch (Exception ex)
-        {
-            notification.MarkAsFailed(ex.Message);
-        }
-
-        await _notificationRepository.AddAsync(notification, cancellationToken);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+                cancellationToken),
+            cancellationToken);
     }
 }

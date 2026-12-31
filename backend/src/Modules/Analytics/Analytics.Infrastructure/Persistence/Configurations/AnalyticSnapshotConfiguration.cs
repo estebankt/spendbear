@@ -56,6 +56,10 @@ public class AnalyticSnapshotConfiguration : IEntityTypeConfiguration<AnalyticSn
                      ?? new Dictionary<Guid, decimal>())
             .Metadata.SetValueComparer(dictionaryComparer);
 
+        // PostgreSQL's xmin column: a save fails if someone else changed the row first
+        builder.Property<uint>("RowVersion")
+            .IsRowVersion();
+
         // Ensure unique constraint for UserId, SnapshotDate, and Period to prevent duplicate snapshots
         builder.HasIndex(s => new { s.UserId, s.SnapshotDate, s.Period })
             .IsUnique();

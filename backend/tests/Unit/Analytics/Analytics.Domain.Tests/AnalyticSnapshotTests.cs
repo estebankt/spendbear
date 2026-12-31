@@ -115,202 +115,6 @@ public class AnalyticSnapshotTests
     }
 
     [Fact]
-    public void AddIncome_WhenCategoryDoesNotExist_ShouldAddNewCategory()
-    {
-        // Arrange
-        var snapshot = AnalyticSnapshot.Create(
-            Guid.NewGuid(),
-            new DateOnly(2025, 11, 1),
-            SnapshotPeriod.Monthly,
-            1000m,
-            500m,
-            new Dictionary<Guid, decimal>(),
-            new Dictionary<Guid, decimal>()
-        ).Value;
-
-        var categoryId = Guid.NewGuid();
-        var amount = 500m;
-
-        // Act
-        snapshot.AddIncome(categoryId, amount);
-
-        // Assert
-        snapshot.TotalIncome.Should().Be(1500m);
-        snapshot.NetBalance.Should().Be(1000m); // (1000 + 500) - 500
-        snapshot.IncomeByCategory.Should().ContainKey(categoryId);
-        snapshot.IncomeByCategory[categoryId].Should().Be(amount);
-    }
-
-    [Fact]
-    public void AddIncome_WhenCategoryExists_ShouldUpdateExistingCategory()
-    {
-        // Arrange
-        var categoryId = Guid.NewGuid();
-        var snapshot = AnalyticSnapshot.Create(
-            Guid.NewGuid(),
-            new DateOnly(2025, 11, 1),
-            SnapshotPeriod.Monthly,
-            1000m,
-            500m,
-            new Dictionary<Guid, decimal>(),
-            new Dictionary<Guid, decimal> { { categoryId, 1000m } }
-        ).Value;
-
-        var additionalAmount = 500m;
-
-        // Act
-        snapshot.AddIncome(categoryId, additionalAmount);
-
-        // Assert
-        snapshot.TotalIncome.Should().Be(1500m);
-        snapshot.NetBalance.Should().Be(1000m);
-        snapshot.IncomeByCategory[categoryId].Should().Be(1500m);
-    }
-
-    [Fact]
-    public void AddIncome_WithMultipleCategories_ShouldTrackSeparately()
-    {
-        // Arrange
-        var snapshot = AnalyticSnapshot.Create(
-            Guid.NewGuid(),
-            new DateOnly(2025, 11, 1),
-            SnapshotPeriod.Monthly,
-            0m,
-            0m,
-            new Dictionary<Guid, decimal>(),
-            new Dictionary<Guid, decimal>()
-        ).Value;
-
-        var category1 = Guid.NewGuid();
-        var category2 = Guid.NewGuid();
-
-        // Act
-        snapshot.AddIncome(category1, 1000m);
-        snapshot.AddIncome(category2, 500m);
-        snapshot.AddIncome(category1, 500m);
-
-        // Assert
-        snapshot.TotalIncome.Should().Be(2000m);
-        snapshot.IncomeByCategory[category1].Should().Be(1500m);
-        snapshot.IncomeByCategory[category2].Should().Be(500m);
-    }
-
-    [Fact]
-    public void AddExpense_WhenCategoryDoesNotExist_ShouldAddNewCategory()
-    {
-        // Arrange
-        var snapshot = AnalyticSnapshot.Create(
-            Guid.NewGuid(),
-            new DateOnly(2025, 11, 1),
-            SnapshotPeriod.Monthly,
-            1000m,
-            500m,
-            new Dictionary<Guid, decimal>(),
-            new Dictionary<Guid, decimal>()
-        ).Value;
-
-        var categoryId = Guid.NewGuid();
-        var amount = 300m;
-
-        // Act
-        snapshot.AddExpense(categoryId, amount);
-
-        // Assert
-        snapshot.TotalExpense.Should().Be(800m);
-        snapshot.NetBalance.Should().Be(200m); // 1000 - (500 + 300)
-        snapshot.SpendingByCategory.Should().ContainKey(categoryId);
-        snapshot.SpendingByCategory[categoryId].Should().Be(amount);
-    }
-
-    [Fact]
-    public void AddExpense_WhenCategoryExists_ShouldUpdateExistingCategory()
-    {
-        // Arrange
-        var categoryId = Guid.NewGuid();
-        var snapshot = AnalyticSnapshot.Create(
-            Guid.NewGuid(),
-            new DateOnly(2025, 11, 1),
-            SnapshotPeriod.Monthly,
-            1000m,
-            500m,
-            new Dictionary<Guid, decimal> { { categoryId, 500m } },
-            new Dictionary<Guid, decimal>()
-        ).Value;
-
-        var additionalAmount = 200m;
-
-        // Act
-        snapshot.AddExpense(categoryId, additionalAmount);
-
-        // Assert
-        snapshot.TotalExpense.Should().Be(700m);
-        snapshot.NetBalance.Should().Be(300m);
-        snapshot.SpendingByCategory[categoryId].Should().Be(700m);
-    }
-
-    [Fact]
-    public void AddExpense_WithMultipleCategories_ShouldTrackSeparately()
-    {
-        // Arrange
-        var snapshot = AnalyticSnapshot.Create(
-            Guid.NewGuid(),
-            new DateOnly(2025, 11, 1),
-            SnapshotPeriod.Monthly,
-            0m,
-            0m,
-            new Dictionary<Guid, decimal>(),
-            new Dictionary<Guid, decimal>()
-        ).Value;
-
-        var category1 = Guid.NewGuid();
-        var category2 = Guid.NewGuid();
-        var category3 = Guid.NewGuid();
-
-        // Act
-        snapshot.AddExpense(category1, 300m);
-        snapshot.AddExpense(category2, 150m);
-        snapshot.AddExpense(category3, 100m);
-        snapshot.AddExpense(category1, 200m);
-
-        // Assert
-        snapshot.TotalExpense.Should().Be(750m);
-        snapshot.SpendingByCategory[category1].Should().Be(500m);
-        snapshot.SpendingByCategory[category2].Should().Be(150m);
-        snapshot.SpendingByCategory[category3].Should().Be(100m);
-    }
-
-    [Fact]
-    public void MixedOperations_AddIncomeAndExpense_ShouldMaintainCorrectBalances()
-    {
-        // Arrange
-        var snapshot = AnalyticSnapshot.Create(
-            Guid.NewGuid(),
-            new DateOnly(2025, 11, 1),
-            SnapshotPeriod.Monthly,
-            5000m,
-            2000m,
-            new Dictionary<Guid, decimal>(),
-            new Dictionary<Guid, decimal>()
-        ).Value;
-
-        var incomeCat = Guid.NewGuid();
-        var expenseCat = Guid.NewGuid();
-
-        // Act
-        snapshot.AddIncome(incomeCat, 1000m);
-        snapshot.AddExpense(expenseCat, 500m);
-        snapshot.AddIncome(incomeCat, 500m);
-        snapshot.AddExpense(expenseCat, 300m);
-
-        // Assert
-        snapshot.TotalIncome.Should().Be(6500m);
-        snapshot.TotalExpense.Should().Be(2800m);
-        snapshot.NetBalance.Should().Be(3700m);
-        snapshot.IncomeByCategory[incomeCat].Should().Be(1500m);
-        snapshot.SpendingByCategory[expenseCat].Should().Be(800m);
-    }
-
-    [Fact]
     public void NetBalance_WhenExpenseExceedsIncome_ShouldBeNegative()
     {
         // Arrange & Act
@@ -352,50 +156,26 @@ public class AnalyticSnapshotTests
     }
 
     [Fact]
-    public void AddIncome_WithDecimalPrecision_ShouldMaintainAccuracy()
+    public void Recalculate_ShouldReplaceTheTotals_HoweverOftenItRuns()
     {
-        // Arrange
-        var snapshot = AnalyticSnapshot.Create(
-            Guid.NewGuid(),
-            new DateOnly(2025, 11, 1),
-            SnapshotPeriod.Monthly,
-            100.50m,
-            50.25m,
-            new Dictionary<Guid, decimal>(),
-            new Dictionary<Guid, decimal>()
-        ).Value;
+        var food = Guid.NewGuid();
+        var rent = Guid.NewGuid();
+        var salary = Guid.NewGuid();
+        var snapshot = AnalyticSnapshot.Create(Guid.NewGuid(), new DateOnly(2025, 11, 1), SnapshotPeriod.Monthly,
+            999m, 999m, new Dictionary<Guid, decimal> { [Guid.NewGuid()] = 999m }, new Dictionary<Guid, decimal>()).Value;
 
-        var categoryId = Guid.NewGuid();
+        for (var i = 0; i < 2; i++)
+        {
+            snapshot.Recalculate(
+                new Dictionary<Guid, decimal> { [food] = 99.99m, [rent] = 800m },
+                new Dictionary<Guid, decimal> { [salary] = 2000m },
+                DateTime.UtcNow);
+        }
 
-        // Act
-        snapshot.AddIncome(categoryId, 123.45m);
-
-        // Assert
-        snapshot.TotalIncome.Should().Be(223.95m);
-        snapshot.NetBalance.Should().Be(173.70m);
-    }
-
-    [Fact]
-    public void AddExpense_WithDecimalPrecision_ShouldMaintainAccuracy()
-    {
-        // Arrange
-        var snapshot = AnalyticSnapshot.Create(
-            Guid.NewGuid(),
-            new DateOnly(2025, 11, 1),
-            SnapshotPeriod.Monthly,
-            1000.00m,
-            100.00m,
-            new Dictionary<Guid, decimal>(),
-            new Dictionary<Guid, decimal>()
-        ).Value;
-
-        var categoryId = Guid.NewGuid();
-
-        // Act
-        snapshot.AddExpense(categoryId, 99.99m);
-
-        // Assert
-        snapshot.TotalExpense.Should().Be(199.99m);
-        snapshot.NetBalance.Should().Be(800.01m);
+        snapshot.TotalExpense.Should().Be(899.99m);
+        snapshot.TotalIncome.Should().Be(2000m);
+        snapshot.NetBalance.Should().Be(1100.01m);
+        snapshot.SpendingByCategory.Should().HaveCount(2);
+        snapshot.CalculatedAt.Should().NotBeNull();
     }
 }

@@ -87,6 +87,11 @@ internal sealed class NotificationRepository : INotificationRepository
             .CountAsync(n => n.UserId == userId && n.Status != NotificationStatus.Read, cancellationToken);
     }
 
+    public Task<Notification?> GetBySourceEventIdAsync(Guid sourceEventId, CancellationToken cancellationToken = default)
+    {
+        return _context.Notifications.FirstOrDefaultAsync(n => n.SourceEventId == sourceEventId, cancellationToken);
+    }
+
     public async Task AddAsync(Notification notification, CancellationToken cancellationToken = default)
     {
         await _context.Notifications.AddAsync(notification, cancellationToken);

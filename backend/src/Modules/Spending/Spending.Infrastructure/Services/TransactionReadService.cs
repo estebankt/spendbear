@@ -34,7 +34,8 @@ public sealed class TransactionReadService : ITransactionReadService
                 t.Description,
                 t.Amount.Amount,
                 t.Amount.Currency,
-                t.Type == Spending.Domain.Entities.TransactionType.Income))
+                t.Type == Spending.Domain.Entities.TransactionType.Income,
+                t.ImportId is not null))
             .ToList();
     }
 

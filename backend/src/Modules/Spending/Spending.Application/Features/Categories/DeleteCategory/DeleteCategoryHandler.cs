@@ -35,11 +35,14 @@ public sealed class DeleteCategoryHandler
         if (command.MoveTo == command.Id || !await _categoryAccess.CanUseAsync(userId, command.MoveTo, cancellationToken))
             return Result.Failure(new Error("Category.InvalidReplacement", "Choose another category for its transactions."));
 
+        // Before the transactions, so its event is handled first and budgets move along. Otherwise a
+        // budget over its limit drops to zero, rises again and sends a second alert.
+        category.Delete(command.MoveTo);
+
         // Everything is saved together, so no transaction is left without a category
         foreach (var transaction in await _transactions.GetByCategoryAsync(userId, command.Id, cancellationToken))
             transaction.MoveToCategory(command.MoveTo);
 
-        category.Delete(command.MoveTo);
         _categories.Remove(category);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 

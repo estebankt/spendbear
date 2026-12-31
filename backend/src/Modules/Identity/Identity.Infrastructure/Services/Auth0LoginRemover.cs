@@ -29,15 +29,10 @@ public sealed class Auth0LoginRemover : ILoginRemover
         _logger = logger;
     }
 
+    public bool IsAvailable => !string.IsNullOrEmpty(_clientId) && !string.IsNullOrEmpty(_clientSecret);
+
     public async Task<Result> RemoveAsync(string auth0UserId, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrEmpty(_clientId) || string.IsNullOrEmpty(_clientSecret))
-        {
-            // Deleting the customer's data must not depend on this
-            _logger.LogCritical("A login stays behind in Auth0: Auth0:ManagementClientId and ManagementClientSecret are not set");
-            return Result.Success();
-        }
-
         try
         {
             using var tokenResponse = await _httpClient.PostAsJsonAsync($"https://{_domain}/oauth/token", new

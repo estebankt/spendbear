@@ -33,7 +33,7 @@ What the alerts mean:
 
 ## Removing logins from Auth0
 
-When a customer deletes their account, the API also removes their login from Auth0. That needs an application with access to Auth0's Management API. Without it the customer's data is still deleted, but the login stays behind and the log says "A login stays behind in Auth0".
+When a customer deletes their account, the API also removes their login from Auth0. That needs an application with access to Auth0's Management API. Without it accounts can't be deleted: the customer is told to try again later, nothing is deleted, and the log says "Accounts can't be deleted".
 
 Set up once per Auth0 tenant:
 

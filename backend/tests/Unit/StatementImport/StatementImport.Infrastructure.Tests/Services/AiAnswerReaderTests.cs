@@ -39,11 +39,30 @@ public class AiAnswerReaderTests
     [InlineData("0.99", "APP .99", false)]
     [InlineData("-20.00", "REFUND 20.00-", false)]
     [InlineData("45.00", "COFFEE 4.50", true)]
+    [InlineData("128.27", "MARKET 128,27", false)]
+    [InlineData("1234.50", "LAPTOP 1.234,50", false)]
+    [InlineData("1234.50", "LAPTOP 1 234,50", false)]
+    [InlineData("0.99", "APP 0,99", false)]
+    [InlineData("4.50", "RENT 4,500.00", true)]
+    [InlineData("128.27", "MARKET 128,72", true)]
     public void AmountsThatAreNotInTheStatement_NeedACheck(string amount, string text, bool needsCheck)
     {
         var json = $$"""{"transactions": [{"date": "2026-12-05", "description": "x", "amount": {{amount}}}]}""";
 
         AiAnswerReader.Read(json, text, Now).Value.Transactions.Single().NeedsCheck.Should().Be(needsCheck);
+    }
+
+    [Theory]
+    [InlineData("128,27", 128.27)]
+    [InlineData("1.234,50", 1234.50)]
+    [InlineData("-20,00", -20)]
+    [InlineData("1,234.50", 1234.50)]
+    [InlineData("$1,234", 1234)]
+    public void AmountsAsText_CanHaveADecimalComma(string amount, double expected)
+    {
+        var json = $$"""{"transactions": [{"date": "2026-12-05", "description": "x", "amount": "{{amount}}"}]}""";
+
+        AiAnswerReader.Read(json, "", Now).Value.Transactions.Single().Amount.Should().Be((decimal)expected);
     }
 
     [Theory]

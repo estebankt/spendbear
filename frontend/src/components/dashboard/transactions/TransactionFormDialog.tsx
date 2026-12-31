@@ -108,6 +108,7 @@ function TransactionForm({ transaction, onClose }: { transaction: ApiTransaction
               step="0.01"
               inputMode="decimal"
               {...register('amount', { valueAsNumber: true })}
+              data-autofocus={isEditing ? undefined : ''}
               className="field"
               placeholder="0.00"
             />

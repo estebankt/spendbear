@@ -78,7 +78,8 @@ public class TransactionRepository : BaseRepository<Transaction>, ITransactionRe
         {
             // Escaped, so "100%" looks for that text
             var text = filter.Search.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
-            query = query.Where(t => EF.Functions.ILike(t.Description, $"%{text}%", "\\"));
+            query = query.Where(t => EF.Functions.ILike(t.Description, $"%{text}%", "\\")
+                || (t.Notes != null && EF.Functions.ILike(t.Notes, $"%{text}%", "\\")));
         }
 
         return query;

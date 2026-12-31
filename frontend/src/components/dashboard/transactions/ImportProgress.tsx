@@ -24,7 +24,7 @@ export default function ImportProgress({ uploadedPercent, reading }: ImportProgr
   const current = isUploading ? 0 : 1;
   const percent = isUploading ? uploadedPercent : (reading?.percent ?? 0);
   const text = isUploading
-    ? uploadedPercent < 100 ? `${uploadedPercent}% uploaded` : 'Checking the file'
+    ? uploadedPercent < 100 ? `${uploadedPercent}% uploaded` : 'Uploaded. Checking the file, which can take half a minute'
     : readingText(reading);
 
   return (

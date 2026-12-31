@@ -50,7 +50,7 @@ Budgets, monthly totals and alerts follow a changed transaction through events, 
 | `GET /api/identity/me` | The profile | 200 `{ id, email, firstName, lastName }`, 404 before registering |
 | `PUT /api/identity/me` | Changes `firstName` and `lastName` | 200 |
 | `GET /api/identity/me/export` | Everything stored about the customer | 200 JSON |
-| `DELETE /api/identity/me` | Deletes the customer's data, then the login at Auth0. Can't be undone | 204. 503 when the data is gone but the login isn't: ask again |
+| `DELETE /api/identity/me` | Deletes the customer's data, then the login at Auth0. Can't be undone | 204. 503 `User.LoginNotRemoved` when the data is gone but the login isn't: ask again. 503 `User.DeletionUnavailable` when removing logins isn't set up: nothing was deleted |
 
 Removing the login needs setup, see [OPERATIONS.md](./OPERATIONS.md#removing-logins-from-auth0).
 
@@ -64,7 +64,7 @@ Removing the login needs setup, see [OPERATIONS.md](./OPERATIONS.md#removing-log
 | `PUT /api/spending/transactions/{id}` | Replaces it. Same body as creating | 200, the transaction |
 | `DELETE /api/spending/transactions/{id}` | Deletes it | 204 |
 
-Filters: `startDate`, `endDate`, `categoryId`, `type` (`Expense` or `Income`), `search` (up to 200 characters). Paging: `pageNumber` (1), `pageSize` (50, at most 100).
+Filters: `startDate`, `endDate`, `categoryId`, `type` (`Expense` or `Income`), `search` in descriptions and notes (up to 200 characters). Paging: `pageNumber` (1), `pageSize` (50, at most 100).
 
 ```json
 // POST /api/spending/transactions
@@ -181,7 +181,7 @@ The answer adds `id`, `seriesId` (shared by every period of a budget), `hasEnded
 | `GET /api/statement-import/{id}` | One import with its rows. Ask every few seconds while `status` is `Parsing` | 200 |
 | `PUT /api/statement-import/{id}/transactions` | Corrects rows before confirming | 200, the import |
 | `POST /api/statement-import/{id}/confirm` | Creates the transactions | 204 |
-| `POST /api/statement-import/{id}/cancel` | Drops the import | 204 |
+| `POST /api/statement-import/{id}/cancel` | Drops the import and its rows | 204 |
 | `POST /api/statement-import/{id}/retry` | Reads it again after a failure, when `canRetry` is true | 200, the import |
 
 ```json

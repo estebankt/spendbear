@@ -20,7 +20,7 @@ export default async function DashboardLayout({
     <div data-density="compact" className="flex h-dvh flex-col overflow-hidden md:flex-row">
       <Sidebar user={session.user} />
 
-      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto px-gutter py-section">
+      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto scroll-pt-section px-gutter py-section">
         <AuthGuard>
           <ImportProvider>{children}</ImportProvider>
         </AuthGuard>

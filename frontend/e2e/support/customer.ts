@@ -30,6 +30,7 @@ export const test = base.extend<{ customer: string }>({
     const name = `ana-${randomUUID()}`;
     await signIn(page, request, name);
     await page.goto('/dashboard/settings');
+    await page.getByRole('button', { name: 'Create account' }).click();
     // Its content only shows once the account exists
     await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible();
 

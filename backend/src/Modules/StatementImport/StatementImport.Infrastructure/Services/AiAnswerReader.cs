@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using SpendBear.SharedKernel;
 using StatementImport.Application;
 using StatementImport.Application.Abstractions;
@@ -10,7 +11,7 @@ namespace StatementImport.Infrastructure.Services;
 /// <summary>
 /// Reads the AI's JSON one row at a time. An unusable row is left out and counted, without losing the others.
 /// </summary>
-public static class AiAnswerReader
+public static partial class AiAnswerReader
 {
     // Only dollars for now: adding up other currencies as if they were dollars would be wrong
     private const string Currency = "USD";
@@ -100,12 +101,25 @@ public static class AiAnswerReader
         {
             JsonValueKind.Number when value.TryGetDecimal(out var number) => number,
             JsonValueKind.String when decimal.TryParse(
-                value.GetString()?.Replace("$", ""), NumberStyles.Number, CultureInfo.InvariantCulture, out var number) => number,
+                WithDecimalPoint(value.GetString()!), NumberStyles.Number, CultureInfo.InvariantCulture, out var number) => number,
             _ => null
         };
     }
 
-    /// <summary>Whether the statement shows this amount, as 1234.50 or 1,234.50, or as 50 for whole amounts.</summary>
+    /// <summary>Turns 1.234,50 into 1234.50. Read as it stands, 128,27 would become 12827.</summary>
+    private static string WithDecimalPoint(string text)
+    {
+        text = text.Replace("$", "").Trim();
+        return DecimalComma().IsMatch(text) ? text.Replace(".", "").Replace(" ", "").Replace(',', '.') : text;
+    }
+
+    [GeneratedRegex(@"^[+-]?\d[\d. ]*,\d{1,2}$")]
+    private static partial Regex DecimalComma();
+
+    /// <summary>
+    /// Whether the statement shows this amount, as 1234.50 or 1,234.50, or as 50 for whole amounts.
+    /// Many countries write 1234,50, 1.234,50 or 1 234,50 instead.
+    /// </summary>
     private static bool Contains(string statementText, decimal amount)
     {
         string[] forms = [amount.ToString("0.00", CultureInfo.InvariantCulture), amount.ToString("#,##0.00", CultureInfo.InvariantCulture)];
@@ -113,7 +127,14 @@ public static class AiAnswerReader
             forms = [.. forms, amount.ToString(".00", CultureInfo.InvariantCulture)];
         if (amount == Math.Truncate(amount))
             forms = [.. forms, amount.ToString("0", CultureInfo.InvariantCulture), amount.ToString("#,##0", CultureInfo.InvariantCulture)];
-        return forms.Any(form => statementText.Contains(form, StringComparison.Ordinal));
+        if (forms.Any(form => statementText.Contains(form, StringComparison.Ordinal)))
+            return true;
+
+        // Not followed by a digit: 4,50 is not in 4,500.00
+        var whole = Math.Truncate(amount);
+        var cents = ((int)((amount - whole) * 100)).ToString("00", CultureInfo.InvariantCulture);
+        var grouped = whole.ToString("#,##0", CultureInfo.InvariantCulture).Replace(",", @"[.\s]?");
+        return Regex.IsMatch(statementText, $@"{grouped},{cents}(?!\d)");
     }
 
     private static string Shorten(string text, int length) => text.Length <= length ? text : text[..length];

@@ -21,11 +21,17 @@ test('a customer can download and delete their data', async ({ page, customer, r
   await page.waitForURL(/logout/);
   const calls = await (await request.get(`${STAND_IN_URL}/calls`, { ignoreHTTPSErrors: true })).json();
   expect(calls).toContain(`removed auth0|${customer}`);
+
+  // A login that still works doesn't bring the account back by itself
+  await signIn(page, request, customer);
+  await page.goto('/dashboard');
+  await expect(page.getByText(`There is no account for ${customer}@example.com yet.`)).toBeVisible();
 });
 
 test('an unverified email address has to be confirmed first', async ({ page, request }) => {
   await signIn(page, request, 'unverified');
   await page.goto('/dashboard');
+  await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByText(/Confirm your email address/)).toBeVisible();
 });
 

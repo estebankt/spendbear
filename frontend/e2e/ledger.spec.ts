@@ -21,6 +21,32 @@ test('search and totals cover every page', async ({ page, customer }) => {
   await expect(page.getByRole('cell', { name: 'Needle', exact: true })).toBeVisible();
 });
 
+test('two quick filter changes both count, and pages open at the top', async ({ page, customer }) => {
+  void customer;
+  await addTransactions(page, Array.from({ length: 40 }, (_, index) => `Item ${index}`));
+  await page.goto('/dashboard/transactions');
+  await expect(page.getByText('40 transactions, page 1 of 1')).toBeVisible();
+
+  // In one go, before the page can draw in between
+  await page.evaluate(() => {
+    const choose = (label: string, index: number) => {
+      const select = document.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;
+      select.selectedIndex = index;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    choose('Category', 1);
+    choose('Type', 2);
+  });
+  await expect(page).toHaveURL(/category=.+&type=Expense/);
+  await expect(page.getByLabel('Category')).not.toHaveValue('all');
+  await expect(page.getByLabel('Type')).toHaveValue('Expense');
+
+  await page.locator('main').evaluate((main) => main.scrollTo(0, main.scrollHeight));
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible();
+  expect(await page.locator('main').evaluate((main) => main.scrollTop)).toBe(0);
+});
+
 test('the dashboard follows a new transaction without a reload', async ({ page, customer }) => {
   void customer;
   await page.goto('/dashboard/transactions?new=1');

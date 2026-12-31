@@ -155,6 +155,7 @@ public class StatementUpload : AggregateRoot
 
         Status = ImportStatus.Cancelled;
         StatementText = null;
+        _parsedTransactions.Clear(); // Nobody can see them any more, so don't keep them
         return Result.Success();
     }
 }

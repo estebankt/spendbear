@@ -225,6 +225,24 @@ public class BudgetTrackingApiTests : ApiTestBase
     }
 
     [Fact]
+    public async Task DeletingACategory_DoesNotRepeatTheAlertOfAnExceededBudget()
+    {
+        var old = await CreateCategoryAsync();
+        var replacement = await CreateCategoryAsync();
+        var budget = (await CreateBudgetAsync(old, 10m)).GetProperty("id").GetGuid();
+        await CreateTransactionAsync(old, 6m);
+        await CreateTransactionAsync(old, 6m);
+        await EventuallyAsync(async () => (await AlertsForAsync(budget)).Should().Contain("BudgetExceeded"));
+        var before = await AlertsForAsync(budget);
+
+        (await Client.DeleteAsync($"/api/spending/categories/{old}?moveTo={replacement}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        await EventuallyAsync(async () => (await PendingEventsAsync()).Should().Be(0));
+
+        await WaitForSpentAsync(budget, 12m);
+        (await AlertsForAsync(budget)).Should().BeEquivalentTo(before);
+    }
+
+    [Fact]
     public async Task ABackdatedBudget_ShowsItsCurrentPeriodAtOnce()
     {
         var category = await CreateCategoryAsync();
@@ -324,6 +342,13 @@ public class BudgetTrackingApiTests : ApiTestBase
     private Task RunMaintenanceAsync() =>
         Factory.Services.GetServices<IHostedService>().OfType<BudgetMaintenanceService>().Single()
             .RunOnceAsync(CancellationToken.None);
+
+    private async Task<long> PendingEventsAsync()
+    {
+        await using var scope = Factory.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<BudgetsDbContext>().Database
+            .SqlQuery<long>($"SELECT COUNT(*) AS \"Value\" FROM shared.outbox_messages WHERE processed_at IS NULL").SingleAsync();
+    }
 
     private async Task RenewAsync(Guid id)
     {

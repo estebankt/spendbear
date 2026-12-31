@@ -91,7 +91,7 @@ export default function NotificationDropdown() {
                           <p className={cn('text-[13px]', unread ? 'font-medium text-ink' : 'text-muted')}>
                             {notification.title}
                           </p>
-                          <p className="line-clamp-2 text-xs text-muted">{notification.message}</p>
+                          <p className="text-xs text-muted">{notification.message}</p>
                           <p className="mt-1 flex justify-between text-xs text-muted">
                             {formatDate(notification.createdAt)}
                             {unread && (

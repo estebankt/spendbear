@@ -118,6 +118,7 @@ export const sampleBudgets = LIMITS.map(([category, amount]) => {
   const percentageUsed = (spent / amount) * 100;
   const budget: ApiBudget = {
     id: category,
+    seriesId: category,
     name: category,
     amount,
     currency: 'USD',
@@ -131,6 +132,7 @@ export const sampleBudgets = LIMITS.map(([category, amount]) => {
     warningThreshold: 80,
     alertLevels: [80],
     isPaused: false,
+    hasEnded: false,
     isExceeded: percentageUsed > 100,
     warningTriggered: percentageUsed >= 80,
   };

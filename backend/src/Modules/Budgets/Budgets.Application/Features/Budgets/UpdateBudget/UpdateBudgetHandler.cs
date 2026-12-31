@@ -11,6 +11,7 @@ public sealed class UpdateBudgetHandler
     private readonly IBudgetRepository _budgetRepository;
     private readonly ICategoryAccessService _categoryAccess;
     private readonly BudgetSpendingCalculator _calculator;
+    private readonly BudgetRenewer _renewer;
     private readonly IBudgetsUnitOfWork _unitOfWork;
     private readonly TimeProvider _timeProvider;
 
@@ -18,12 +19,14 @@ public sealed class UpdateBudgetHandler
         IBudgetRepository budgetRepository,
         ICategoryAccessService categoryAccess,
         BudgetSpendingCalculator calculator,
+        BudgetRenewer renewer,
         IBudgetsUnitOfWork unitOfWork,
         TimeProvider timeProvider)
     {
         _budgetRepository = budgetRepository;
         _categoryAccess = categoryAccess;
         _calculator = calculator;
+        _renewer = renewer;
         _unitOfWork = unitOfWork;
         _timeProvider = timeProvider;
     }
@@ -51,6 +54,10 @@ public sealed class UpdateBudgetHandler
             && !await _categoryAccess.CanUseAsync(userId, categoryId, cancellationToken))
             return Result.Failure<BudgetDto>(CategoryErrors.NotAvailable);
 
+        // Before the change: an earlier start date can put the current period in the past
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var wasOver = budget.HasEnded(now);
+
         var updateResult = budget.Update(
             command.Name,
             command.Amount,
@@ -66,16 +73,17 @@ public sealed class UpdateBudgetHandler
 
         // The next period may exist already, with the old settings. Remove it, and it is
         // created again from this one. Editing a period that is over changes only that period.
-        if (!budget.HasEnded(_timeProvider.GetUtcNow().UtcDateTime))
+        if (!wasOver)
         {
             foreach (var later in await _budgetRepository.GetLaterPeriodsAsync(budget, cancellationToken))
                 await _budgetRepository.DeleteAsync(later, cancellationToken);
 
             budget.MarkAsLatestPeriod();
+            await _renewer.RenewUpToTodayAsync(budget, cancellationToken);
         }
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return Result.Success(BudgetDto.FromEntity(budget));
+        return Result.Success(BudgetDto.FromEntity(budget, now));
     }
 }

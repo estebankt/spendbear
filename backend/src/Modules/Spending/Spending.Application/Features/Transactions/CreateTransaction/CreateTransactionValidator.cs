@@ -9,6 +9,9 @@ public static class CreateTransactionValidator
         if (command.Amount <= 0)
             return Result.Failure(new Error("CreateTransaction.InvalidAmount", "Amount must be greater than zero."));
 
+        if (command.Amount > Amounts.Max)
+            return Result.Failure(Amounts.TooLarge);
+
         if (string.IsNullOrWhiteSpace(command.Currency))
             return Result.Failure(new Error("CreateTransaction.InvalidCurrency", "Currency is required."));
 

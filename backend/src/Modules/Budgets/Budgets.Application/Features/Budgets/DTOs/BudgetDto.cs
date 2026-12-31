@@ -5,6 +5,7 @@ namespace Budgets.Application.Features.Budgets.DTOs;
 
 public sealed record BudgetDto(
     Guid Id,
+    Guid SeriesId,
     string Name,
     decimal Amount,
     string Currency,
@@ -18,14 +19,16 @@ public sealed record BudgetDto(
     decimal WarningThreshold,
     IReadOnlyList<decimal> AlertLevels,
     bool IsPaused,
+    bool HasEnded,
     bool IsExceeded,
     bool WarningTriggered
 )
 {
-    public static BudgetDto FromEntity(Budget budget)
+    public static BudgetDto FromEntity(Budget budget, DateTime now)
     {
         return new BudgetDto(
             budget.Id,
+            budget.SeriesId,
             budget.Name,
             budget.Amount,
             budget.Currency,
@@ -39,6 +42,7 @@ public sealed record BudgetDto(
             budget.WarningThreshold,
             budget.AlertLevels,
             budget.IsPaused,
+            budget.HasEnded(now),
             budget.IsExceeded,
             budget.WarningTriggered
         );

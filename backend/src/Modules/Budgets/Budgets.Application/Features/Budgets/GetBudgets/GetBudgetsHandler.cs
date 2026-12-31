@@ -22,10 +22,24 @@ public sealed class GetBudgetsHandler
         CancellationToken cancellationToken = default)
     {
         List<Budget> budgets;
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
 
-        if (query.ActiveOnly)
+        if (query.From is not null || query.To is not null)
         {
-            var date = query.Date ?? _timeProvider.GetUtcNow().UtcDateTime;
+            if (query.From is not { } from || query.To is not { } to || from > to)
+                return Result.Failure<List<BudgetDto>>(
+                    new Error("GetBudgets.InvalidRange", "Give both days, the first one not after the last"));
+
+            budgets = await _budgetRepository.GetBudgetsInRangeAsync(
+                userId,
+                from.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+                to.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc),
+                query.CategoryId,
+                cancellationToken);
+        }
+        else if (query.ActiveOnly)
+        {
+            var date = query.Date ?? now;
 
             if (query.CategoryId.HasValue)
             {
@@ -48,7 +62,7 @@ public sealed class GetBudgetsHandler
             budgets = await _budgetRepository.GetByUserIdAsync(userId, cancellationToken);
         }
 
-        var dtos = budgets.Select(BudgetDto.FromEntity).ToList();
+        var dtos = budgets.Select(budget => BudgetDto.FromEntity(budget, now)).ToList();
         return Result.Success(dtos);
     }
 }

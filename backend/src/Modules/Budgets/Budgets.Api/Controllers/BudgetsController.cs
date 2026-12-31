@@ -81,6 +81,8 @@ public sealed class BudgetsController : ControllerBase
     /// <param name="activeOnly">Filter to show only active budgets (within current period)</param>
     /// <param name="categoryId">Filter by specific category (null for global budgets)</param>
     /// <param name="date">Filter budgets active on this specific date</param>
+    /// <param name="from">With to: every period that shares a day with this range. activeOnly and date are then ignored</param>
+    /// <param name="to">Last day of the range, included</param>
     /// <returns>List of budgets matching the filters</returns>
     /// <response code="200">Budgets retrieved successfully</response>
     /// <response code="400">Invalid query parameters</response>
@@ -89,13 +91,15 @@ public sealed class BudgetsController : ControllerBase
     public async Task<IActionResult> GetBudgets(
         [FromQuery] bool activeOnly = false,
         [FromQuery] Guid? categoryId = null,
-        [FromQuery] DateTime? date = null)
+        [FromQuery] DateTime? date = null,
+        [FromQuery] DateOnly? from = null,
+        [FromQuery] DateOnly? to = null)
     {
         var userId = User.GetUserId();
         if (userId == null)
             return Unauthorized(new { Error = "User ID not found in token" });
 
-        var query = new GetBudgetsQuery(activeOnly, categoryId, date);
+        var query = new GetBudgetsQuery(activeOnly, categoryId, date, from, to);
         var result = await _getBudgetsHandler.Handle(query, userId.Value);
 
         return result.IsSuccess

@@ -9,13 +9,12 @@ import StateMessage from '@/components/ui/StateMessage';
 import { useBudgets } from '@/lib/hooks/use-budgets';
 import { useCategories } from '@/lib/hooks/use-categories';
 import { mapBudget } from '@/lib/api/mappers';
-import { budgetDateForMonth } from '@/lib/dates';
+import { todayForInput } from '@/lib/dates';
 
 export default function TopBudgets() {
-  const now = new Date();
   const query = useBudgets({
     activeOnly: true,
-    date: budgetDateForMonth(now.getFullYear(), now.getMonth() + 1, now),
+    date: `${todayForInput()}T12:00:00Z`, // Noon keeps it inside the day
   });
   const { data: budgetsData, isLoading } = query;
   const { data: categories = [] } = useCategories();

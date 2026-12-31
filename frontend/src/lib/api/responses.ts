@@ -51,6 +51,8 @@ export const transactionPageSchema = paginated(transactionSchema).extend({
 
 export const budgetSchema = z.object({
   id: z.string(),
+  // Shared by every period of the same budget
+  seriesId: z.string(),
   name: z.string(),
   amount: z.number(),
   currency: z.string(),
@@ -64,6 +66,7 @@ export const budgetSchema = z.object({
   warningThreshold: z.number(),
   alertLevels: z.number().array(),
   isPaused: z.boolean(),
+  hasEnded: z.boolean(),
   isExceeded: z.boolean(),
   warningTriggered: z.boolean(),
 });

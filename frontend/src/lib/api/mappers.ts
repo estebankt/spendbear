@@ -39,6 +39,7 @@ export function mapBudget(
 
   return {
     id: b.id,
+    seriesId: b.seriesId,
     name: b.name,
     category: categoryName,
     categoryId: b.categoryId || 'global',
@@ -49,6 +50,8 @@ export function mapBudget(
     remaining,
     percentageUsed,
     period: b.period as BudgetPeriod,
+    range: { from: b.startDate.slice(0, 10), to: b.endDate.slice(0, 10) },
+    hasEnded: b.hasEnded,
     warningThreshold: b.warningThreshold,
     isPaused: b.isPaused,
     isOverBudget: b.isExceeded ?? percentageUsed > 100,

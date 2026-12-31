@@ -30,9 +30,11 @@ public sealed class BudgetWarningEventHandler : BudgetAlertHandler, IEventHandle
             { "ThresholdPercentage", @event.ThresholdPercentage.ToString("F2") }
         };
 
-        var title = $"Budget Warning: {(int)@event.PercentageUsed}% of {@event.BudgetName}";
+        // Rounded down like in the app, so 99.9% doesn't read as 100%
+        var percentage = (int)@event.PercentageUsed;
+        var title = $"Budget Warning: {percentage}% of {@event.BudgetName}";
         var message = $"You have spent ${@event.CurrentSpent:F2} of your ${@event.BudgetAmount:F2} budget for {@event.BudgetName}. " +
-                     $"You are at {@event.PercentageUsed:F1}% of your budget limit.";
+                     $"You are at {percentage}% of your budget limit.";
 
         return NotifyAsync(
             @event.EventId,

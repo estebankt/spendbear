@@ -194,6 +194,9 @@ public sealed class Budget : AggregateRoot
     /// <summary>Makes this the period that renews again, after later ones were removed.</summary>
     public void MarkAsLatestPeriod() => IsLatestPeriod = true;
 
+    /// <summary>Keeps this period as history, with none after it.</summary>
+    public void StopRenewing() => IsLatestPeriod = false;
+
     /// <summary>
     /// Budgets that end before this moment are due to renew. It is ahead of now, so the next
     /// period already exists when the day changes for customers ahead of UTC.
@@ -289,6 +292,9 @@ public sealed class Budget : AggregateRoot
 
         if (amount <= 0)
             return new Error("Budget.InvalidAmount", "Budget amount must be greater than zero");
+
+        if (amount > Amounts.Max)
+            return Amounts.TooLarge;
 
         if (alertLevels.Count is 0 or > 5)
             return new Error("Budget.InvalidAlertLevels", "Choose between 1 and 5 alert levels");

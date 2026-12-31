@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth0 } from '@/lib/auth0';
 
-const BACKEND_URL = process.env.BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5109';
+export const BACKEND_URL = process.env.BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5109';
 
 export async function proxyToBackend(
   req: NextRequest,
@@ -11,8 +11,8 @@ export async function proxyToBackend(
     let tokenResponse;
     try {
       tokenResponse = await auth0.getAccessToken();
-    } catch (tokenError) {
-      return NextResponse.json({ error: 'Unauthorized', detail: String(tokenError) }, { status: 401 });
+    } catch {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     const token = tokenResponse?.token;
 
@@ -68,7 +68,7 @@ export async function proxyToBackend(
     const code = error instanceof Error && (error as NodeJS.ErrnoException).code;
     console.error('[PROXY] Error proxying to', BACKEND_URL, backendPath, { message, code, cause });
     return NextResponse.json(
-      { error: 'Failed to proxy request to backend', detail: message },
+      { error: 'Failed to proxy request to backend' },
       { status: 502 }
     );
   }

@@ -67,7 +67,6 @@ public sealed class UploadStatementHandler
 
     private readonly IStatementUploadRepository _repository;
     private readonly IStatementImportUnitOfWork _unitOfWork;
-    private readonly IFileStorageService _fileStorage;
     private readonly IPdfTextExtractor _pdfExtractor;
     private readonly IStatementParsingService _parsingService;
     private readonly ICategoryProvider _categoryProvider;
@@ -75,14 +74,12 @@ public sealed class UploadStatementHandler
     public UploadStatementHandler(
         IStatementUploadRepository repository,
         IStatementImportUnitOfWork unitOfWork,
-        IFileStorageService fileStorage,
         IPdfTextExtractor pdfExtractor,
         IStatementParsingService parsingService,
         ICategoryProvider categoryProvider)
     {
         _repository = repository;
         _unitOfWork = unitOfWork;
-        _fileStorage = fileStorage;
         _pdfExtractor = pdfExtractor;
         _parsingService = parsingService;
         _categoryProvider = categoryProvider;
@@ -93,13 +90,8 @@ public sealed class UploadStatementHandler
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        // Save file to storage
-        var saveResult = await _fileStorage.SaveFileAsync(command.FileStream, command.FileName, userId, cancellationToken);
-        if (saveResult.IsFailure)
-            return Result.Failure<StatementUploadDto>(StatementImportErrors.FileStorageFailed);
-
-        // Create aggregate
-        var uploadResult = StatementUpload.Create(userId, command.FileName, saveResult.Value);
+        // The PDF itself is never stored: only its text is needed, and only during this request
+        var uploadResult = StatementUpload.Create(userId, command.FileName);
         if (uploadResult.IsFailure)
             return Result.Failure<StatementUploadDto>(uploadResult.Error);
 
@@ -111,14 +103,15 @@ public sealed class UploadStatementHandler
             return Result.Failure<StatementUploadDto>(parsingResult.Error);
 
         // Extract text from PDF
-        command.FileStream.Position = 0;
         var textResult = await _pdfExtractor.ExtractTextAsync(command.FileStream, cancellationToken);
         if (textResult.IsFailure)
         {
-            upload.MarkAsFailed(textResult.Error.Message);
-            await _repository.AddAsync(upload, cancellationToken);
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
-            return Result.Failure<StatementUploadDto>(StatementImportErrors.PdfExtractionFailed);
+            return await FailAsync(
+                upload,
+                textResult.Error.Code == StatementImportErrors.PdfHasNoText.Code
+                    ? StatementImportErrors.PdfHasNoText
+                    : StatementImportErrors.PdfExtractionFailed,
+                cancellationToken);
         }
 
         // Get available categories
@@ -128,10 +121,12 @@ public sealed class UploadStatementHandler
         var parseResult = await _parsingService.ParseStatementTextAsync(textResult.Value, categories, cancellationToken);
         if (parseResult.IsFailure)
         {
-            upload.MarkAsFailed(parseResult.Error.Message);
-            await _repository.AddAsync(upload, cancellationToken);
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
-            return Result.Failure<StatementUploadDto>(StatementImportErrors.AiParsingFailed);
+            return await FailAsync(
+                upload,
+                parseResult.Error.Code == StatementImportErrors.NoTransactionsParsed.Code
+                    ? StatementImportErrors.NoTransactionsParsed
+                    : StatementImportErrors.AiParsingFailed,
+                cancellationToken);
         }
 
         // Filter out summary rows that the AI may have incorrectly included
@@ -139,10 +134,7 @@ public sealed class UploadStatementHandler
 
         if (transactions.Count == 0)
         {
-            upload.MarkAsFailed("No transactions found in statement.");
-            await _repository.AddAsync(upload, cancellationToken);
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
-            return Result.Failure<StatementUploadDto>(StatementImportErrors.NoTransactionsParsed);
+            return await FailAsync(upload, StatementImportErrors.NoTransactionsParsed, cancellationToken);
         }
 
         // Resolve the Miscellaneous category by name for fallback
@@ -176,6 +168,18 @@ public sealed class UploadStatementHandler
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success(MapToDto(upload));
+    }
+
+    // The customer sees this error, so it never carries the internal message. The services log that one.
+    private async Task<Result<StatementUploadDto>> FailAsync(
+        StatementUpload upload,
+        Error error,
+        CancellationToken cancellationToken)
+    {
+        upload.MarkAsFailed(error.Message);
+        await _repository.AddAsync(upload, cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        return Result.Failure<StatementUploadDto>(error);
     }
 
     internal static bool IsSummaryRow(RawParsedTransaction transaction)

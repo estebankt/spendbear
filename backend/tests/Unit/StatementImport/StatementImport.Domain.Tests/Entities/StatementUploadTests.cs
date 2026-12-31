@@ -12,12 +12,11 @@ public class StatementUploadTests
     [Fact]
     public void Create_WithValidData_ShouldSucceed()
     {
-        var result = StatementUpload.Create(_userId, "statement.pdf", "/path/to/file.pdf");
+        var result = StatementUpload.Create(_userId, "statement.pdf");
 
         result.IsSuccess.Should().BeTrue();
         result.Value.UserId.Should().Be(_userId);
         result.Value.OriginalFileName.Should().Be("statement.pdf");
-        result.Value.StoredFilePath.Should().Be("/path/to/file.pdf");
         result.Value.Status.Should().Be(ImportStatus.Uploading);
         result.Value.ParsedTransactions.Should().BeEmpty();
     }
@@ -25,7 +24,7 @@ public class StatementUploadTests
     [Fact]
     public void Create_WithEmptyUserId_ShouldFail()
     {
-        var result = StatementUpload.Create(Guid.Empty, "statement.pdf", "/path/to/file.pdf");
+        var result = StatementUpload.Create(Guid.Empty, "statement.pdf");
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be("StatementUpload.InvalidUser");
@@ -36,7 +35,7 @@ public class StatementUploadTests
     [InlineData(" ")]
     public void Create_WithInvalidFileName_ShouldFail(string fileName)
     {
-        var result = StatementUpload.Create(_userId, fileName, "/path/to/file.pdf");
+        var result = StatementUpload.Create(_userId, fileName);
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be("StatementUpload.InvalidFileName");
@@ -45,7 +44,7 @@ public class StatementUploadTests
     [Fact]
     public void Create_WithNonPdfFile_ShouldFail()
     {
-        var result = StatementUpload.Create(_userId, "statement.csv", "/path/to/file.csv");
+        var result = StatementUpload.Create(_userId, "statement.csv");
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be("StatementUpload.InvalidFormat");
@@ -54,7 +53,7 @@ public class StatementUploadTests
     [Fact]
     public void MarkAsParsing_FromUploading_ShouldSucceed()
     {
-        var upload = StatementUpload.Create(_userId, "statement.pdf", "/path/to/file.pdf").Value;
+        var upload = StatementUpload.Create(_userId, "statement.pdf").Value;
 
         var result = upload.MarkAsParsing();
 
@@ -76,7 +75,7 @@ public class StatementUploadTests
     [Fact]
     public void CompleteParsing_WithTransactions_ShouldSucceed()
     {
-        var upload = StatementUpload.Create(_userId, "statement.pdf", "/path/to/file.pdf").Value;
+        var upload = StatementUpload.Create(_userId, "statement.pdf").Value;
         upload.MarkAsParsing();
 
         var transactions = CreateParsedTransactions(upload.Id, 3);
@@ -90,7 +89,7 @@ public class StatementUploadTests
     [Fact]
     public void CompleteParsing_WithEmptyTransactions_ShouldFail()
     {
-        var upload = StatementUpload.Create(_userId, "statement.pdf", "/path/to/file.pdf").Value;
+        var upload = StatementUpload.Create(_userId, "statement.pdf").Value;
         upload.MarkAsParsing();
 
         var result = upload.CompleteParsing(new List<ParsedTransaction>());
@@ -152,7 +151,7 @@ public class StatementUploadTests
     [Fact]
     public void Confirm_NotInPendingReview_ShouldFail()
     {
-        var upload = StatementUpload.Create(_userId, "statement.pdf", "/path/to/file.pdf").Value;
+        var upload = StatementUpload.Create(_userId, "statement.pdf").Value;
 
         var result = upload.Confirm();
 
@@ -186,7 +185,7 @@ public class StatementUploadTests
     [Fact]
     public void MarkAsFailed_ShouldSetStatusAndMessage()
     {
-        var upload = StatementUpload.Create(_userId, "statement.pdf", "/path/to/file.pdf").Value;
+        var upload = StatementUpload.Create(_userId, "statement.pdf").Value;
         upload.MarkAsParsing();
 
         var result = upload.MarkAsFailed("PDF extraction failed");
@@ -198,7 +197,7 @@ public class StatementUploadTests
 
     private StatementUpload CreateUploadInPendingReview()
     {
-        var upload = StatementUpload.Create(_userId, "statement.pdf", "/path/to/file.pdf").Value;
+        var upload = StatementUpload.Create(_userId, "statement.pdf").Value;
         upload.MarkAsParsing();
         var transactions = CreateParsedTransactions(upload.Id, 2);
         upload.CompleteParsing(transactions);

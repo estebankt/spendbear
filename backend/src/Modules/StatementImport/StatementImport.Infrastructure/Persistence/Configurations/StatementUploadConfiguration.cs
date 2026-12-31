@@ -20,8 +20,7 @@ public class StatementUploadConfiguration : IEntityTypeConfiguration<StatementUp
             .IsRequired();
 
         builder.Property(s => s.StoredFilePath)
-            .HasMaxLength(1000)
-            .IsRequired();
+            .HasMaxLength(1000);
 
         builder.Property(s => s.UploadedAt)
             .IsRequired();

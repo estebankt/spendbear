@@ -13,7 +13,6 @@ public class UploadStatementHandlerTests
 {
     private readonly Mock<IStatementUploadRepository> _repositoryMock = new();
     private readonly Mock<IStatementImportUnitOfWork> _unitOfWorkMock = new();
-    private readonly Mock<IFileStorageService> _fileStorageMock = new();
     private readonly Mock<IPdfTextExtractor> _pdfExtractorMock = new();
     private readonly Mock<IStatementParsingService> _parsingServiceMock = new();
     private readonly Mock<ICategoryProvider> _categoryProviderMock = new();
@@ -25,7 +24,6 @@ public class UploadStatementHandlerTests
         _handler = new UploadStatementHandler(
             _repositoryMock.Object,
             _unitOfWorkMock.Object,
-            _fileStorageMock.Object,
             _pdfExtractorMock.Object,
             _parsingServiceMock.Object,
             _categoryProviderMock.Object);
@@ -38,9 +36,6 @@ public class UploadStatementHandlerTests
         var stream = new MemoryStream(new byte[] { 1, 2, 3 });
         var command = new UploadStatementCommand(stream, "statement.pdf");
         var categoryId = Guid.NewGuid();
-
-        _fileStorageMock.Setup(x => x.SaveFileAsync(It.IsAny<Stream>(), It.IsAny<string>(), _userId, default))
-            .ReturnsAsync(Result.Success("/stored/path.pdf"));
 
         _pdfExtractorMock.Setup(x => x.ExtractTextAsync(It.IsAny<Stream>(), default))
             .ReturnsAsync(Result.Success("Statement text content"));
@@ -71,28 +66,10 @@ public class UploadStatementHandlerTests
     }
 
     [Fact]
-    public async Task Handle_FileStorageFails_ShouldReturnFailure()
-    {
-        var stream = new MemoryStream();
-        var command = new UploadStatementCommand(stream, "statement.pdf");
-
-        _fileStorageMock.Setup(x => x.SaveFileAsync(It.IsAny<Stream>(), It.IsAny<string>(), _userId, default))
-            .ReturnsAsync(Result.Failure<string>(new Error("File.Error", "Storage failed")));
-
-        var result = await _handler.Handle(command, _userId);
-
-        result.IsFailure.Should().BeTrue();
-        result.Error.Code.Should().Be("StatementImport.FileStorageFailed");
-    }
-
-    [Fact]
     public async Task Handle_PdfExtractionFails_ShouldReturnFailure()
     {
         var stream = new MemoryStream(new byte[] { 1, 2, 3 });
         var command = new UploadStatementCommand(stream, "statement.pdf");
-
-        _fileStorageMock.Setup(x => x.SaveFileAsync(It.IsAny<Stream>(), It.IsAny<string>(), _userId, default))
-            .ReturnsAsync(Result.Success("/stored/path.pdf"));
 
         _pdfExtractorMock.Setup(x => x.ExtractTextAsync(It.IsAny<Stream>(), default))
             .ReturnsAsync(Result.Failure<string>(new Error("Pdf.Error", "Cannot extract")));
@@ -108,9 +85,6 @@ public class UploadStatementHandlerTests
     {
         var stream = new MemoryStream(new byte[] { 1, 2, 3 });
         var command = new UploadStatementCommand(stream, "statement.pdf");
-
-        _fileStorageMock.Setup(x => x.SaveFileAsync(It.IsAny<Stream>(), It.IsAny<string>(), _userId, default))
-            .ReturnsAsync(Result.Success("/stored/path.pdf"));
 
         _pdfExtractorMock.Setup(x => x.ExtractTextAsync(It.IsAny<Stream>(), default))
             .ReturnsAsync(Result.Success("Statement text"));

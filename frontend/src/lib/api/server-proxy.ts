@@ -68,7 +68,7 @@ export async function proxyToBackend(
     const code = error instanceof Error && (error as NodeJS.ErrnoException).code;
     console.error('[PROXY] Error proxying to', BACKEND_URL, backendPath, { message, code, cause });
     return NextResponse.json(
-      { error: 'Failed to proxy request to backend' },
+      { code: 'Backend.Unreachable', message: 'SpendBear is not responding right now. Try again in a minute.' },
       { status: 502 }
     );
   }

@@ -397,7 +397,7 @@ The SpendBear backend has successfully implemented **6 production-ready modules*
 - ✅ [STATEMENT_IMPORT_MODULE_SUMMARY.md](./STATEMENT_IMPORT_MODULE_SUMMARY.md) - Complete Statement Import module guide
 
 **Testing Documentation:**
-- ✅ [TEST_STATUS.md](./TEST_STATUS.md) - Complete test infrastructure status (400+ lines)
+- ✅ [TEST_STATUS.md](./TEST_STATUS.md) - What is tested, where, and how to run it
 - ✅ [tests/Api/SpendBear.ApiTests/README.md](../tests/Api/SpendBear.ApiTests/README.md) - API testing guide
 - ✅ [scripts/README.md](../scripts/README.md) - Bash test scripts documentation
 

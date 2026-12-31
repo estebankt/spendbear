@@ -1,37 +1,30 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api/client';
+import { refreshMoney } from './refresh-money';
 import { statementImportApi } from '@/lib/api/endpoints';
-import type { UpdateCategoriesInput } from '@/lib/api/types';
+import type { ImportStatus, UpdateParsedTransactionsInput } from '@/lib/api/types';
 
-export function useStatementImports() {
+const isParsing = (status?: ImportStatus) => status === 'Uploading' || status === 'Parsing';
+
+export function useStatementImports(enabled = true) {
   return useQuery({
     queryKey: ['statement-imports'],
-    queryFn: () => statementImportApi.list(),
+    queryFn: statementImportApi.list,
+    enabled,
+    staleTime: 0,
+    refetchInterval: (query) => (query.state.data?.some((item) => isParsing(item.status)) ? 3000 : false),
   });
 }
 
+/** Asks again every 2 seconds while the statement is being read. */
 export function useStatementImport(id: string | null) {
   return useQuery({
     queryKey: ['statement-import', id],
     queryFn: () => statementImportApi.get(id!),
     enabled: !!id,
-  });
-}
-
-export function useStatementImportPolling(id: string | null) {
-  return useQuery({
-    queryKey: ['statement-import', id],
-    queryFn: () => statementImportApi.get(id!),
-    enabled: !!id,
-    refetchInterval: (query) => {
-      const status = query.state.data?.status;
-      // Keep polling while uploading or parsing
-      if (status === 'Uploading' || status === 'Parsing') {
-        return 2000; // Poll every 2 seconds
-      }
-      return false; // Stop polling
-    },
+    staleTime: 0,
+    refetchInterval: (query) => (isParsing(query.state.data?.status) ? 2000 : false),
   });
 }
 
@@ -40,7 +33,8 @@ export function useUploadStatement() {
 
   return useMutation({
     mutationFn: (file: File) => statementImportApi.upload(file),
-    onSuccess: () => {
+    onSuccess: (upload) => {
+      queryClient.setQueryData(['statement-import', upload.id], upload);
       queryClient.invalidateQueries({ queryKey: ['statement-imports'] });
     },
     onError: (error) => {
@@ -49,35 +43,36 @@ export function useUploadStatement() {
   });
 }
 
-export function useUpdateCategories() {
+export function useRetryImport() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, input }: { id: string; input: UpdateCategoriesInput }) =>
-      statementImportApi.updateCategories(id, input),
-    onSuccess: (_, { id }) => {
-      queryClient.invalidateQueries({ queryKey: ['statement-import', id] });
+    mutationFn: (id: string) => statementImportApi.retry(id),
+    onSuccess: (upload) => {
+      queryClient.setQueryData(['statement-import', upload.id], upload);
+      queryClient.invalidateQueries({ queryKey: ['statement-imports'] });
     },
-    onError: () => {
-      toast.error('Failed to update categories');
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Failed to try again'));
     },
   });
 }
 
+/** Saves the customer's changes and imports the ticked rows. */
 export function useConfirmImport() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (id: string) => statementImportApi.confirm(id),
+    mutationFn: async ({ id, updates }: { id: string } & UpdateParsedTransactionsInput) => {
+      if (updates.length > 0) await statementImportApi.updateRows(id, { updates });
+      await statementImportApi.confirm(id);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['statement-imports'] });
-      queryClient.invalidateQueries({ queryKey: ['transactions'] });
-      queryClient.invalidateQueries({ queryKey: ['analytics'] });
-      queryClient.invalidateQueries({ queryKey: ['budgets'] });
-      toast.success('Transactions imported successfully');
+      refreshMoney(queryClient);
     },
-    onError: () => {
-      toast.error('Failed to import transactions');
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Failed to import transactions'));
     },
   });
 }
@@ -90,8 +85,8 @@ export function useCancelImport() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['statement-imports'] });
     },
-    onError: () => {
-      toast.error('Failed to cancel import');
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Failed to cancel import'));
     },
   });
 }

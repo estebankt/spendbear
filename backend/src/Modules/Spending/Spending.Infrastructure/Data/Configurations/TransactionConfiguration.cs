@@ -32,6 +32,9 @@ public class TransactionConfiguration : IEntityTypeConfiguration<Transaction>
         builder.Property(t => t.CategoryId)
             .IsRequired();
 
+        // Every list, total and budget asks for one customer's transactions in a period
+        builder.HasIndex(t => new { t.UserId, t.Date });
+
         builder.HasIndex(t => new { t.ImportId, t.ImportRow })
             .IsUnique()
             .HasFilter("\"ImportId\" IS NOT NULL");

@@ -1,6 +1,5 @@
 using System.ClientModel;
-using System.Globalization;
-using System.Text.Json;
+using System.ClientModel.Primitives;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using OpenAI;
@@ -13,6 +12,11 @@ namespace StatementImport.Infrastructure.Services;
 
 public class OpenAiStatementParsingService : IStatementParsingService
 {
+    public const string DefaultModel = "gpt-6-luna";
+
+    /// <summary>For one attempt. StatementParsingWorker reserves a statement for longer than this.</summary>
+    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(120);
+
     private readonly IConfiguration _configuration;
     private readonly ILogger<OpenAiStatementParsingService> _logger;
 
@@ -24,21 +28,20 @@ public class OpenAiStatementParsingService : IStatementParsingService
         _logger = logger;
     }
 
-    public async Task<Result<List<RawParsedTransaction>>> ParseStatementTextAsync(
+    public async Task<Result<ParsedStatement>> ParseStatementTextAsync(
         string statementText,
         List<CategoryInfo> availableCategories,
         CancellationToken cancellationToken = default)
     {
+        var model = _configuration["OpenAI:Model"] is { Length: > 0 } configured ? configured : DefaultModel;
         try
         {
             var apiKey = _configuration["OpenAI:ApiKey"];
             if (string.IsNullOrWhiteSpace(apiKey))
             {
-                _logger.LogError("Statement import is not possible: OpenAI:ApiKey is not set");
-                return Result.Failure<List<RawParsedTransaction>>(StatementImportErrors.AiParsingFailed);
+                _logger.LogCritical("Statement import is not possible: OpenAI:ApiKey is not set");
+                return Result.Failure<ParsedStatement>(StatementImportErrors.ImportUnavailable);
             }
-
-            var model = _configuration["OpenAI:Model"] ?? "gpt-4o-mini";
 
             var categoryNames = string.Join(", ", availableCategories.Select(c => $"\"{c.Name}\""));
 
@@ -86,8 +89,13 @@ public class OpenAiStatementParsingService : IStatementParsingService
                 Parse all transactions and return them as JSON.
                 """;
 
+            // ParseStatementHandler tries again itself, with pauses
+            var clientOptions = new OpenAIClientOptions
+            {
+                NetworkTimeout = Timeout,
+                RetryPolicy = new ClientRetryPolicy(maxRetries: 0)
+            };
             // Only set to test against a stand-in for OpenAI
-            var clientOptions = new OpenAIClientOptions();
             if (_configuration["OpenAI:Endpoint"] is { Length: > 0 } endpoint)
                 clientOptions.Endpoint = new Uri(endpoint);
 
@@ -104,91 +112,36 @@ public class OpenAiStatementParsingService : IStatementParsingService
                 new UserChatMessage(userPrompt)
             };
 
-            var response = await client.CompleteChatAsync(messages, options, cancellationToken);
+            var completion = (await client.CompleteChatAsync(messages, options, cancellationToken)).Value;
 
-            var content = response.Value.Content[0].Text;
-            _logger.LogDebug("OpenAI response received with {Length} characters", content.Length);
-
-            var parsed = JsonSerializer.Deserialize<OpenAiResponse>(content, new JsonSerializerOptions
+            if (completion.FinishReason == ChatFinishReason.Length)
             {
-                PropertyNameCaseInsensitive = true
-            });
-
-            if (parsed?.Transactions == null || parsed.Transactions.Count == 0)
-            {
-                _logger.LogWarning("OpenAI found no transactions in {Length} characters of statement text", statementText.Length);
-                return Result.Failure<List<RawParsedTransaction>>(StatementImportErrors.NoTransactionsParsed);
+                _logger.LogWarning("OpenAI's answer to {Length} characters of statement text was cut off", statementText.Length);
+                return Result.Failure<ParsedStatement>(StatementImportErrors.StatementTooLong);
             }
 
-            var result = new List<RawParsedTransaction>();
-            foreach (var t in parsed.Transactions)
-            {
-                if (!TryParseDate(t.Date, out var date))
-                {
-                    _logger.LogWarning("Skipping a transaction with an unparseable date");
-                    continue;
-                }
+            var parsed = AiAnswerReader.Read(
+                completion.Content.Count > 0 ? completion.Content[0].Text : string.Empty,
+                statementText,
+                DateTime.UtcNow);
 
-                result.Add(new RawParsedTransaction(
-                    DateTime.SpecifyKind(date, DateTimeKind.Utc),
-                    t.Description,
-                    t.Amount,
-                    t.Currency ?? "USD",
-                    t.SuggestedCategoryName ?? string.Empty,
-                    t.OriginalText
-                ));
-            }
+            if (parsed.IsFailure)
+                _logger.LogWarning("OpenAI's answer was unusable: {Code}", parsed.Error.Code);
+            else if (parsed.Value.LeftOutRows > 0)
+                _logger.LogWarning("Left out {Count} unusable rows of OpenAI's answer", parsed.Value.LeftOutRows);
 
-            return Result.Success(result);
+            return parsed;
         }
-        catch (Exception ex)
+        catch (ClientResultException ex) when (ex.Status is 400 or 401 or 403 or 404 || ex.Message.Contains("insufficient_quota"))
         {
-            _logger.LogError(ex, "Failed to parse statement with OpenAI");
-            return Result.Failure<List<RawParsedTransaction>>(StatementImportErrors.AiParsingFailed);
+            // Our setup is wrong: the key, a model that no longer exists, or no credit left. Trying again won't help.
+            _logger.LogCritical(ex, "OpenAI refuses our requests with {Status}. Check OpenAI:ApiKey, OpenAI:Model ({Model}) and the credit", ex.Status, model);
+            return Result.Failure<ParsedStatement>(StatementImportErrors.ImportUnavailable);
         }
-    }
-
-    private sealed class OpenAiResponse
-    {
-        public List<OpenAiTransaction> Transactions { get; set; } = new();
-    }
-
-    private sealed class OpenAiTransaction
-    {
-        public string Date { get; set; } = string.Empty;
-        public string Description { get; set; } = string.Empty;
-        public decimal Amount { get; set; }
-        public string? Currency { get; set; }
-        public string? SuggestedCategoryName { get; set; }
-        public string? OriginalText { get; set; }
-    }
-
-    private static readonly string[] DateFormats =
-    [
-        "yyyy-MM-dd",
-        "MM/dd/yyyy",
-        "M/d/yyyy",
-        "MM-dd-yyyy",
-        "dd/MM/yyyy",
-        "d/M/yyyy",
-        "MMMM d, yyyy",
-        "MMMM dd, yyyy",
-        "MMM d, yyyy",
-        "MMM dd, yyyy",
-        "yyyy/MM/dd"
-    ];
-
-    private static bool TryParseDate(string? value, out DateTime result)
-    {
-        result = default;
-        if (string.IsNullOrWhiteSpace(value))
-            return false;
-
-        return DateTime.TryParseExact(
-            value.Trim(),
-            DateFormats,
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.None,
-            out result);
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogError(ex, "Failed to parse a statement with OpenAI");
+            return Result.Failure<ParsedStatement>(StatementImportErrors.AiParsingFailed);
+        }
     }
 }

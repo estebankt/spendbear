@@ -7,6 +7,7 @@ public sealed record GetTransactionsQuery(
     DateTime? EndDate = null,
     Guid? CategoryId = null,
     TransactionType? Type = null,
+    string? Search = null,
     int PageNumber = 1,
     int PageSize = 50
 );

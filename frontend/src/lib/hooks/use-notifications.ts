@@ -1,4 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { apiErrorMessage } from '@/lib/api/client';
 import { notificationApi } from '@/lib/api/endpoints';
 import type { NotificationListParams } from '@/lib/api/types';
 
@@ -16,6 +18,9 @@ export function useMarkNotificationRead() {
     mutationFn: (id: string) => notificationApi.markRead(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    },
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Failed to mark as read'));
     },
   });
 }

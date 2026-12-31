@@ -13,6 +13,31 @@ public sealed class TransactionReadService : ITransactionReadService
         _dbContext = dbContext;
     }
 
+    public async Task<List<LedgerEntry>> GetEntriesAsync(
+        Guid userId,
+        DateOnly from,
+        DateOnly to,
+        CancellationToken cancellationToken)
+    {
+        var start = from.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var end = to.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+
+        var transactions = await _dbContext.Set<Spending.Domain.Entities.Transaction>()
+            .AsNoTracking()
+            .Where(t => t.UserId == userId && t.Date >= start && t.Date < end)
+            .ToListAsync(cancellationToken);
+
+        return transactions
+            .Select(t => new LedgerEntry(
+                t.Id,
+                DateOnly.FromDateTime(t.Date),
+                t.Description,
+                t.Amount.Amount,
+                t.Amount.Currency,
+                t.Type == Spending.Domain.Entities.TransactionType.Income))
+            .ToList();
+    }
+
     public async Task<List<MonthlyCategoryTotal>> GetMonthlyTotalsAsync(
         Guid userId,
         DateOnly? month,
@@ -20,7 +45,7 @@ public sealed class TransactionReadService : ITransactionReadService
     {
         var transactions = _dbContext.Set<Spending.Domain.Entities.Transaction>()
             .AsNoTracking()
-            .Where(t => t.UserId == userId);
+            .Where(t => t.UserId == userId && t.Amount.Currency.ToUpper() == Currencies.Supported);
 
         if (month.HasValue)
         {

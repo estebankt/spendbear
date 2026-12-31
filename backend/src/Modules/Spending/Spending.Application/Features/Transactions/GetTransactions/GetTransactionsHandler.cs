@@ -13,23 +13,16 @@ public sealed class GetTransactionsHandler
         _transactionRepository = transactionRepository;
     }
 
-    public async Task<Result<PagedResult<TransactionDto>>> Handle(
+    public async Task<Result<TransactionPage>> Handle(
         GetTransactionsQuery query,
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        var transactions = await _transactionRepository.GetTransactionsAsync(
-            userId,
-            query.StartDate,
-            query.EndDate,
-            query.CategoryId,
-            query.Type,
-            query.PageNumber,
-            query.PageSize,
-            cancellationToken
-        );
+        var filter = new TransactionFilter(userId, query.StartDate, query.EndDate, query.CategoryId, query.Type, query.Search);
+        var transactions = await _transactionRepository.GetPageAsync(filter, query.PageNumber, query.PageSize, cancellationToken);
+        var totals = await _transactionRepository.GetTotalsAsync(filter, cancellationToken);
 
-        var dtos = transactions.Items.Select(t => new TransactionDto(
+        var dtos = transactions.Select(t => new TransactionDto(
             t.Id,
             t.Amount.Amount,
             t.Amount.Currency,
@@ -39,13 +32,6 @@ public sealed class GetTransactionsHandler
             t.Type
         )).ToList();
 
-        var result = new PagedResult<TransactionDto>(
-            dtos,
-            transactions.TotalCount,
-            query.PageNumber,
-            query.PageSize
-        );
-
-        return Result.Success(result);
+        return Result.Success(new TransactionPage(dtos, totals, query.PageNumber, query.PageSize));
     }
 }

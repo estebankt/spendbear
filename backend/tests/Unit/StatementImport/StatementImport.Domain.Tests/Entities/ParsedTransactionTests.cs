@@ -36,7 +36,7 @@ public class ParsedTransactionTests
             suggestedId,
             null);
 
-        transaction.UpdateCategory(confirmedId);
+        transaction.Edit(new(CategoryId: confirmedId));
 
         transaction.EffectiveCategoryId.Should().Be(confirmedId);
         transaction.SuggestedCategoryId.Should().Be(suggestedId);
@@ -55,7 +55,7 @@ public class ParsedTransactionTests
             Guid.NewGuid(),
             null);
 
-        transaction.UpdateCategory(newCategoryId);
+        transaction.Edit(new(CategoryId: newCategoryId));
 
         transaction.ConfirmedCategoryId.Should().Be(newCategoryId);
     }

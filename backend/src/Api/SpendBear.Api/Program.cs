@@ -38,12 +38,14 @@ try
 
     var builder = WebApplication.CreateBuilder(args);
 
+    builder.AddErrorTracking();
     builder.Host.UseSerilog((context, services, configuration) => configuration
         .ReadFrom.Configuration(context.Configuration)
         .ReadFrom.Services(services)
         .Enrich.FromLogContext(),
         // Otherwise two hosts starting at once in one process, as in the tests, fight over the static logger
-        preserveStaticLogger: true);
+        preserveStaticLogger: true,
+        writeToProviders: true);
 
     // Add services to the container.
 
@@ -207,15 +209,22 @@ try
     app.UseAuthorization();
 
     app.MapControllers();
+    app.MapBrowserErrors();
 
     // For an uptime monitor: answers 503 when events failed for good or are stuck.
-    // Kept apart from /health, which decides whether a deployment is up.
+    // Kept apart from /health/ready, which decides whether a deployment is up.
     app.MapHealthChecks("/health/events", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
     {
         Predicate = check => check.Tags.Contains("events")
     });
 
-    // Health check endpoint for deployment smoke tests
+    // For deployments and an uptime monitor: answers 503 when the database can't be reached.
+    app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+    {
+        Predicate = check => check.Tags.Contains("ready")
+    });
+
+    // Only says that the process runs
     app.MapGet("/health", () => Results.Ok(new { status = "healthy", timestamp = DateTime.UtcNow }));
 
     app.Run();

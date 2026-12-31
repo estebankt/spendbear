@@ -18,7 +18,7 @@ namespace StatementImport.Infrastructure.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("statement_import")
-                .HasAnnotation("ProductVersion", "10.0.0")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -83,7 +83,6 @@ namespace StatementImport.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("StatementImport.Domain.Entities.ParsedTransaction", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<long>("Amount")
@@ -104,6 +103,14 @@ namespace StatementImport.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
+
+                    b.Property<bool>("IsIncluded")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("NeedsCheck")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("OriginalText")
                         .HasMaxLength(2000)
@@ -132,13 +139,31 @@ namespace StatementImport.Infrastructure.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<int>("LeftOutRows")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("NextParseAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("OriginalFileName")
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<int>("ParseAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.Property<int?>("StatementMonth")
                         .HasColumnType("integer");
+
+                    b.Property<string>("StatementText")
+                        .HasColumnType("text");
 
                     b.Property<int?>("StatementYear")
                         .HasColumnType("integer");
@@ -157,6 +182,9 @@ namespace StatementImport.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("NextParseAt")
+                        .HasFilter("\"Status\" = 1");
 
                     b.HasIndex("UserId");
 

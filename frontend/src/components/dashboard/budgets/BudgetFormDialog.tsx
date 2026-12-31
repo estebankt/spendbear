@@ -40,7 +40,7 @@ function BudgetForm({ budget, onClose }: { budget: ApiBudget | null; onClose: ()
       ? {
           name: budget.name,
           amount: budget.amount,
-          currency: budget.currency,
+          currency: 'USD',
           period: budget.period as CreateBudgetInput['period'],
           startDate: budget.startDate.slice(0, 10),
           categoryId: budget.categoryId || null,

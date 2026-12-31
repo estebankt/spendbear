@@ -1,19 +1,21 @@
 'use client';
 
 import Card from '@/components/ui/Card';
-import StateMessage from '@/components/ui/StateMessage';
+import LoadError from '@/components/ui/LoadError';
 import StatStrip from '@/components/ui/StatStrip';
 import { formatCurrency } from '@/lib/utils';
 import { useMonthlyAnalytics } from '@/lib/hooks/use-analytics';
 
 export default function KPICards() {
   const now = new Date();
-  const { data, isLoading, error } = useMonthlyAnalytics(now.getFullYear(), now.getMonth() + 1);
+  const query = useMonthlyAnalytics(now.getFullYear(), now.getMonth() + 1);
 
-  if (error) {
+  const { data, isLoading } = query;
+
+  if (query.isError && !data) {
     return (
       <Card className="mb-4">
-        <StateMessage kind="error" title="This month's totals could not be loaded" description="Reload the page to try again." />
+        <LoadError title="This month's totals could not be loaded" query={query} />
       </Card>
     );
   }

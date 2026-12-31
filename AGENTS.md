@@ -82,7 +82,9 @@ These are non-negotiable. Do not introduce patterns that violate them.
 - Run with `dotnet test` from `backend/`
 
 **Frontend:**
-- No test suite exists yet. Do not assume test infrastructure is in place before adding tests.
+- Browser tests in `frontend/e2e/` (Playwright) use the built app with the real API and a PostgreSQL container; Auth0 and OpenAI are replaced by a stand-in
+- Run with `npm run build && npm run test:e2e` from `frontend/`. See `frontend/e2e/README.md`
+- There are no component or unit tests
 
 ---
 
@@ -111,4 +113,5 @@ Both pipelines in Azure DevOps (`spendbear` org, `SpendBear` project) are path-s
 |---|---|
 | `backend/CLAUDE.md` | Full backend architecture, module structure, coding conventions, DI patterns, testing strategy |
 | `frontend/CLAUDE.md` | Full frontend architecture, API client setup, hook patterns, component guidelines, all env vars |
+| `backend/documentation/OPERATIONS.md` | Health checks, alerts, undoing a release, restoring the database |
 | `backend/documentation/` | Architecture doc, API reference, Azure deployment guide, outbox pattern summary, module summaries |

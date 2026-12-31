@@ -39,7 +39,7 @@ function TransactionForm({ transaction, onClose }: { transaction: ApiTransaction
     defaultValues: transaction
       ? {
           amount: transaction.amount,
-          currency: transaction.currency,
+          currency: 'USD',
           date: toInputDateTime(transaction.date),
           description: transaction.description,
           categoryId: transaction.categoryId,
@@ -86,6 +86,13 @@ function TransactionForm({ transaction, onClose }: { transaction: ApiTransaction
               ))}
             </div>
           </fieldset>
+
+          {transaction && transaction.currency.toUpperCase() !== 'USD' && (
+            <p className="text-xs text-warning">
+              This was saved in {transaction.currency}. SpendBear only supports US dollars for now, so enter the
+              amount in dollars before saving.
+            </p>
+          )}
 
           <Field label="Amount" error={errors.amount?.message}>
             <input

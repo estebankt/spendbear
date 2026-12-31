@@ -2,10 +2,10 @@ import { z } from 'zod';
 
 export const createTransactionSchema = z.object({
   amount: z.number().positive('Amount must be positive'),
-  currency: z.string().min(1),
+  currency: z.literal('USD'), // The only one we support for now
   date: z.string().min(1, 'Date is required'),
   description: z.string().min(1, 'Description is required'),
-  categoryId: z.string().uuid('Please select a category'),
+  categoryId: z.guid('Please select a category'),
   type: z.enum(['Income', 'Expense']),
 });
 
@@ -17,10 +17,10 @@ const budgetPeriodSchema = z.enum(['Daily', 'Weekly', 'Monthly', 'Yearly']);
 export const createBudgetSchema = z.object({
   name: z.string().min(1, 'Name is required').max(50),
   amount: z.number().positive('Amount must be positive'),
-  currency: z.string().min(1),
+  currency: z.literal('USD'), // The only one we support for now
   period: budgetPeriodSchema,
   startDate: z.string().min(1, 'Start date is required'),
-  categoryId: z.string().uuid().nullable().optional(),
+  categoryId: z.guid().nullable().optional(),
   warningThreshold: z.number().min(1).max(100),
 });
 
@@ -29,7 +29,7 @@ export const updateBudgetSchema = z.object({
   amount: z.number().positive('Amount must be positive'),
   period: budgetPeriodSchema,
   startDate: z.string().min(1, 'Start date is required'),
-  categoryId: z.string().uuid().nullable().optional(),
+  categoryId: z.guid().nullable().optional(),
   warningThreshold: z.number().min(1).max(100),
 });
 

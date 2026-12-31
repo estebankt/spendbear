@@ -8,8 +8,10 @@ using StatementImport.Application.Features.CancelImport;
 using StatementImport.Application.Features.ConfirmImport;
 using StatementImport.Application.Features.GetPendingImport;
 using StatementImport.Application.Features.GetUserImports;
+using StatementImport.Application.Features.RetryImport;
 using StatementImport.Application.Features.UpdateParsedTransactions;
 using StatementImport.Application.Features.UploadStatement;
+using StatementImport.Domain.Entities;
 
 namespace StatementImport.Api.Controllers;
 
@@ -29,6 +31,7 @@ public class StatementImportController : ControllerBase
     private readonly ConfirmImportHandler _confirmHandler;
     private readonly CancelImportHandler _cancelHandler;
     private readonly GetUserImportsHandler _getUserImportsHandler;
+    private readonly RetryImportHandler _retryHandler;
 
     public StatementImportController(
         UploadStatementHandler uploadHandler,
@@ -36,7 +39,8 @@ public class StatementImportController : ControllerBase
         UpdateParsedTransactionsHandler updateHandler,
         ConfirmImportHandler confirmHandler,
         CancelImportHandler cancelHandler,
-        GetUserImportsHandler getUserImportsHandler)
+        GetUserImportsHandler getUserImportsHandler,
+        RetryImportHandler retryHandler)
     {
         _uploadHandler = uploadHandler;
         _getPendingImportHandler = getPendingImportHandler;
@@ -44,15 +48,17 @@ public class StatementImportController : ControllerBase
         _confirmHandler = confirmHandler;
         _cancelHandler = cancelHandler;
         _getUserImportsHandler = getUserImportsHandler;
+        _retryHandler = retryHandler;
     }
 
     /// <summary>
-    /// Upload a credit card statement PDF for parsing
+    /// Upload a credit card statement PDF. It is parsed in the background: read the import until its
+    /// status is PendingReview or Failed.
     /// </summary>
     /// <param name="file">PDF file of the credit card statement</param>
-    /// <returns>The parsed statement with AI-categorized transactions</returns>
-    /// <response code="201">Statement parsed successfully, pending review</response>
-    /// <response code="400">Invalid file or parsing failed</response>
+    /// <returns>The import, with status Parsing</returns>
+    /// <response code="201">Statement accepted</response>
+    /// <response code="400">The file can't be read</response>
     /// <response code="401">Missing or invalid authentication token</response>
     /// <response code="429">Too many uploads in the last hour</response>
     [HttpPost("upload")]
@@ -107,10 +113,10 @@ public class StatementImportController : ControllerBase
     }
 
     /// <summary>
-    /// Update categories on parsed transactions
+    /// Correct, tick or untick parsed transactions
     /// </summary>
     /// <param name="id">Statement upload ID</param>
-    /// <param name="request">List of transaction category updates</param>
+    /// <param name="request">The changed rows</param>
     /// <returns>The updated statement with transactions</returns>
     /// <response code="200">Transactions updated successfully</response>
     /// <response code="400">Invalid data or wrong status</response>
@@ -124,7 +130,9 @@ public class StatementImportController : ControllerBase
 
         var command = new UpdateParsedTransactionsCommand(
             id,
-            request.Updates.Select(u => new TransactionCategoryUpdate(u.ParsedTransactionId, u.NewCategoryId)).ToList()
+            request.Updates.Select(u => new ParsedTransactionUpdate(
+                u.ParsedTransactionId,
+                new ParsedTransactionEdit(u.Date, u.Description, u.Amount, u.NewCategoryId, u.IsIncluded))).ToList()
         );
 
         var result = await _updateHandler.Handle(command, userId.Value);
@@ -156,6 +164,30 @@ public class StatementImportController : ControllerBase
             return BadRequest(result.Error);
 
         return NoContent();
+    }
+
+    /// <summary>
+    /// Try a failed statement again, without uploading it once more
+    /// </summary>
+    /// <param name="id">Statement upload ID</param>
+    /// <response code="200">The import, with status Parsing</response>
+    /// <response code="400">Import not found, or it can't be tried again</response>
+    /// <response code="401">Missing or invalid authentication token</response>
+    /// <response code="429">Too many uploads and retries in the last hour</response>
+    [HttpPost("{id}/retry")]
+    [EnableRateLimiting(UploadRateLimit)]
+    public async Task<IActionResult> RetryImport(Guid id)
+    {
+        var userId = User.GetUserId();
+        if (userId == null)
+            return Unauthorized(new { Error = "User ID not found in token" });
+
+        var result = await _retryHandler.Handle(id, userId.Value);
+
+        if (result.IsFailure)
+            return BadRequest(result.Error);
+
+        return Ok(result.Value);
     }
 
     /// <summary>
@@ -204,11 +236,17 @@ public class StatementImportController : ControllerBase
 }
 
 /// <summary>
-/// Request to update parsed transaction categories
+/// Request to change parsed transactions
 /// </summary>
 public record UpdateTransactionsRequest(List<TransactionUpdateItem> Updates);
 
 /// <summary>
-/// Individual transaction category update
+/// Changes to one row. Leave out what stays the same
 /// </summary>
-public record TransactionUpdateItem(Guid ParsedTransactionId, Guid NewCategoryId);
+public record TransactionUpdateItem(
+    Guid ParsedTransactionId,
+    Guid? NewCategoryId = null,
+    DateTime? Date = null,
+    string? Description = null,
+    decimal? Amount = null,
+    bool? IsIncluded = null);

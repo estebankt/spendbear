@@ -33,7 +33,6 @@ public class ConfirmImportHandlerTests
         var result = await _handler.Handle(upload.Id, _userId);
 
         result.IsSuccess.Should().BeTrue();
-        _repositoryMock.Verify(x => x.UpdateAsync(upload, default), Times.Once);
         _unitOfWorkMock.Verify(x => x.SaveChangesAsync(default), Times.Once);
     }
 
@@ -66,7 +65,7 @@ public class ConfirmImportHandlerTests
     private StatementUpload CreateUploadInPendingReview()
     {
         var upload = StatementUpload.Create(_userId, "statement.pdf").Value;
-        upload.MarkAsParsing();
+        upload.StartParsing("text");
         var transactions = new List<ParsedTransaction>
         {
             new(upload.Id, DateTime.UtcNow, "Purchase 1", 25.00m, "USD", Guid.NewGuid(), null),

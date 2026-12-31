@@ -46,6 +46,10 @@ Fast health check - tests basic functionality in ~2 seconds.
 - Quick smoke test before deployment
 - Continuous development workflow
 
+### Restore test (`test-restore.sh`)
+
+Backs up a database, restores it into a temporary container and compares every table. See [OPERATIONS.md](../documentation/OPERATIONS.md#restore-the-database).
+
 ### Full Test Suite (`test-api.sh`)
 
 Comprehensive test of all 19 endpoints across 6 modules.

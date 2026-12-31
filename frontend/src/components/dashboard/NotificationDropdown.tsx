@@ -5,17 +5,19 @@ import { useNotifications, useMarkNotificationRead } from '@/lib/hooks/use-notif
 import { cn, formatDate } from '@/lib/utils';
 import Icon from '@/components/ui/Icon';
 import { SkeletonRows } from '@/components/ui/Skeleton';
+import LoadError from '@/components/ui/LoadError';
 import StateMessage from '@/components/ui/StateMessage';
 
 export default function NotificationDropdown() {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   
-  const { data: notificationsData, isLoading } = useNotifications({ 
+  const query = useNotifications({ 
     pageSize: 5,
     pageNumber: 1 
   });
   
+  const { data: notificationsData, isLoading } = query;
   const markReadMutation = useMarkNotificationRead();
   
   const notifications = notificationsData?.items || [];
@@ -67,6 +69,8 @@ export default function NotificationDropdown() {
           <div className="max-h-96 overflow-y-auto">
             {isLoading ? (
               <SkeletonRows rows={3} label="Loading notifications" />
+            ) : !notificationsData ? (
+              <LoadError title="Notifications could not be loaded" query={query} />
             ) : notifications.length === 0 ? (
               <StateMessage kind="empty" title="No notifications" description="Budget warnings show up here." />
             ) : (

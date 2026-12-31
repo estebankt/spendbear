@@ -30,6 +30,7 @@ public sealed class StatementImportUserDataStore : IUserDataStore
                 u.OriginalFileName,
                 u.UploadedAt,
                 u.Status,
+                u.StatementText,
                 Transactions = u.ParsedTransactions.Select(t => new
                 {
                     Date = DateOnly.FromDateTime(t.Date),

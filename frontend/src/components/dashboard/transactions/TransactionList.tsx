@@ -9,6 +9,7 @@ interface TransactionListProps {
   transactions: Transaction[];
   pageNumber?: number;
   totalPages?: number;
+  totalCount: number;
   onPageChange?: (page: number) => void;
   onEdit?: (transaction: Transaction) => void;
 }
@@ -17,6 +18,7 @@ export default function TransactionList({
   transactions,
   pageNumber = 1,
   totalPages = 1,
+  totalCount,
   onPageChange,
   onEdit,
 }: TransactionListProps) {
@@ -36,11 +38,10 @@ export default function TransactionList({
         </LedgerTable>
       )}
 
-      {/* Kept when a page is empty, so a search with no matches here can move on to the next page */}
-      {(transactions.length > 0 || totalPages > 1) && (
+      {transactions.length > 0 && (
         <div className="flex h-11 items-center justify-between border-t pl-card pr-2">
           <p className="text-xs text-muted">
-            Page {pageNumber} of {totalPages}
+            {totalCount} {totalCount === 1 ? 'transaction' : 'transactions'}, page {pageNumber} of {totalPages}
           </p>
           <div className="flex">
             <IconButton

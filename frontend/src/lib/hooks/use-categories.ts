@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { apiErrorMessage } from '@/lib/api/client';
 import { categoryApi } from '@/lib/api/endpoints';
 import type { CreateCategoryInput } from '@/lib/api/schemas';
 
@@ -19,8 +20,8 @@ export function useCreateCategory() {
       queryClient.invalidateQueries({ queryKey: ['categories'] });
       toast.success('Category created');
     },
-    onError: () => {
-      toast.error('Failed to create category');
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Failed to create category'));
     },
   });
 }

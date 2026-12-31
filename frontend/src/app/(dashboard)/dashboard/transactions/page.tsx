@@ -4,6 +4,7 @@ import { useState, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { TransactionType } from '@/lib/types';
 import { useTransactions } from '@/lib/hooks/use-transactions';
+import { useDebouncedValue } from '@/lib/hooks/use-debounced-value';
 import { useCategories } from '@/lib/hooks/use-categories';
 import { mapTransaction } from '@/lib/api/mappers';
 import Button from '@/components/ui/Button';
@@ -11,7 +12,7 @@ import Card from '@/components/ui/Card';
 import Icon from '@/components/ui/Icon';
 import PageHeader from '@/components/ui/PageHeader';
 import { SkeletonRows } from '@/components/ui/Skeleton';
-import StateMessage from '@/components/ui/StateMessage';
+import LoadError from '@/components/ui/LoadError';
 import TransactionSummaryCards from '@/components/dashboard/transactions/TransactionSummaryCards';
 import TransactionFilters from '@/components/dashboard/transactions/TransactionFilters';
 import TransactionList from '@/components/dashboard/transactions/TransactionList';
@@ -32,16 +33,20 @@ export default function TransactionsPage() {
   const [editingTransaction, setEditingTransaction] = useState<ApiTransaction | null>(null);
   const [importOpen, setImportOpen] = useState(false);
 
-  // Build API params (server-side filtering for category and type)
+  const search = useDebouncedValue(searchQuery.trim());
+
   const apiParams = useMemo(() => ({
     pageNumber,
     pageSize: 50,
     ...(selectedCategory !== 'all' && { categoryId: selectedCategory }),
     ...(selectedType !== 'all' && { type: selectedType }),
-  }), [pageNumber, selectedCategory, selectedType]);
+    ...(search && { search }),
+  }), [pageNumber, selectedCategory, selectedType, search]);
 
-  const { data: transactionsData, isLoading, isError } = useTransactions(apiParams);
-  const { data: categories = [] } = useCategories();
+  const query = useTransactions(apiParams);
+  const { data: transactionsData, isLoading, isPlaceholderData } = query;
+  const categoriesQuery = useCategories();
+  const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data]);
 
   // Map API transactions to display type
   const mappedTransactions = useMemo(() => {
@@ -49,33 +54,11 @@ export default function TransactionsPage() {
     return transactionsData.items.map((t) => mapTransaction(t, categories));
   }, [transactionsData, categories]);
 
-  // Client-side search filter (backend doesn't support text search)
-  const filteredTransactions = useMemo(() => {
-    if (!searchQuery) return mappedTransactions;
-    return mappedTransactions.filter((transaction) =>
-      transaction.merchant.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      transaction.description?.toLowerCase().includes(searchQuery.toLowerCase())
-    );
-  }, [mappedTransactions, searchQuery]);
+  // Deleting the last row of the last page leaves that page empty
+  const totalPages = Math.max(1, transactionsData?.totalPages ?? 1);
+  if (transactionsData && !isPlaceholderData && pageNumber > totalPages) setPageNumber(totalPages);
 
-  // Calculate summary totals from filtered transactions
-  const summary = useMemo(() => {
-    const totalIncome = filteredTransactions
-      .filter((t) => t.type === TransactionType.Income)
-      .reduce((sum, t) => sum + t.amount, 0);
-
-    const totalExpenses = filteredTransactions
-      .filter((t) => t.type === TransactionType.Expense)
-      .reduce((sum, t) => sum + t.amount, 0);
-
-    return {
-      totalIncome,
-      totalExpenses,
-      netBalance: totalIncome - totalExpenses,
-    };
-  }, [filteredTransactions]);
-
-  const totalPages = transactionsData?.totalPages ?? 1;
+  const failed = !isLoading && !transactionsData;
 
   return (
     <div className="mx-auto max-w-7xl">
@@ -90,11 +73,12 @@ export default function TransactionsPage() {
         </Button>
       </PageHeader>
 
-      {!isError && (
+      {!failed && (
         <TransactionSummaryCards
-          totalIncome={summary.totalIncome}
-          totalExpenses={summary.totalExpenses}
-          netBalance={summary.netBalance}
+          totalIncome={transactionsData?.totalIncome ?? 0}
+          totalExpenses={transactionsData?.totalExpense ?? 0}
+          netBalance={(transactionsData?.totalIncome ?? 0) - (transactionsData?.totalExpense ?? 0)}
+          otherCurrencies={transactionsData?.otherCurrencies ?? 0}
           loading={isLoading}
         />
       )}
@@ -102,7 +86,7 @@ export default function TransactionsPage() {
       {/* Filters */}
       <TransactionFilters
         searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
+        onSearchChange={(value) => { setSearchQuery(value); setPageNumber(1); }}
         selectedCategory={selectedCategory}
         onCategoryChange={(cat) => { setSelectedCategory(cat); setPageNumber(1); }}
         selectedType={selectedType}
@@ -116,16 +100,23 @@ export default function TransactionsPage() {
         </Card>
       )}
 
-      {isError && (
+      {failed && (
         <Card>
-          <StateMessage kind="error" title="Transactions could not be loaded" description="Reload the page to try again." />
+          <LoadError title="Transactions could not be loaded" query={query} />
+        </Card>
+      )}
+
+      {categoriesQuery.isError && !categoriesQuery.data && (
+        <Card className="mb-4">
+          <LoadError title="Categories could not be loaded" query={categoriesQuery} />
         </Card>
       )}
 
       {/* Transactions List */}
-      {!isLoading && !isError && (
+      {transactionsData && (
         <TransactionList
-          transactions={filteredTransactions}
+          transactions={mappedTransactions}
+          totalCount={transactionsData.totalCount}
           pageNumber={pageNumber}
           totalPages={totalPages}
           onPageChange={setPageNumber}

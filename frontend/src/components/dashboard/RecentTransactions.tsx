@@ -4,13 +4,15 @@ import { useMemo } from 'react';
 import { LedgerRow, LedgerTable } from '@/components/ledger/LedgerTable';
 import Card from '@/components/ui/Card';
 import { SkeletonRows } from '@/components/ui/Skeleton';
+import LoadError from '@/components/ui/LoadError';
 import StateMessage from '@/components/ui/StateMessage';
 import { useTransactions } from '@/lib/hooks/use-transactions';
 import { useCategories } from '@/lib/hooks/use-categories';
 import { mapTransaction } from '@/lib/api/mappers';
 
 export default function RecentTransactions() {
-  const { data: transactionsData, isLoading, error } = useTransactions({ pageSize: 5 });
+  const query = useTransactions({ pageSize: 5 });
+  const { data: transactionsData, isLoading } = query;
   const { data: categories = [] } = useCategories();
 
   const transactions = useMemo(() => {
@@ -25,8 +27,8 @@ export default function RecentTransactions() {
     >
       {isLoading ? (
         <SkeletonRows label="Loading recent transactions" />
-      ) : error ? (
-        <StateMessage kind="error" title="Transactions could not be loaded" />
+      ) : !transactionsData ? (
+        <LoadError title="Transactions could not be loaded" query={query} />
       ) : transactions.length === 0 ? (
         <StateMessage
           kind="empty"

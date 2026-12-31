@@ -501,9 +501,11 @@ az webapp config appsettings set \
 
 SpendBear includes health check endpoints:
 
-- `/health` - Overall health
-- `/health/ready` - Readiness probe
-- `/health/live` - Liveness probe
+- `/health` - The process runs
+- `/health/ready` - The database can be reached too
+- `/health/events` - No event failed or is stuck
+
+Error tracking, alerts, undoing a release and restoring the database: [OPERATIONS.md](./OPERATIONS.md).
 
 Configure Azure health checks:
 ```bash

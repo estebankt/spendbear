@@ -1,6 +1,7 @@
 using Identity.Domain.Entities;
 using Identity.Domain.Repositories;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using SpendBear.Infrastructure.Core.Data;
 
 namespace Identity.Infrastructure.Data.Repositories;
@@ -11,9 +12,20 @@ public class UserRepository : BaseRepository<User>, IUserRepository
     {
     }
 
-    public async Task<bool> IsEmailUniqueAsync(string email, CancellationToken cancellationToken = default)
+    public async Task<bool> TryAddAsync(User user, CancellationToken cancellationToken = default)
     {
-        return !await DbSet.AnyAsync(u => u.Email == email, cancellationToken);
+        await DbSet.AddAsync(user, cancellationToken);
+        try
+        {
+            await UnitOfWork.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateException exception)
+            when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            Context.ChangeTracker.Clear();
+            return false;
+        }
     }
 
     public async Task<User?> GetByAuth0IdAsync(string auth0Id, CancellationToken cancellationToken = default)

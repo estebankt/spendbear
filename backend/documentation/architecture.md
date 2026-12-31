@@ -313,7 +313,8 @@ public class Error
   - Request duration
   - Error rates
   - Event processing lag
-- **Health Checks**: /health endpoint
+- **Health Checks**: `/health`, `/health/ready` (database), `/health/events` (failed events)
+- **Errors**: Azure Application Insights, see [OPERATIONS.md](./OPERATIONS.md)
 - **Distributed Tracing**: OpenTelemetry (future)
 
 ## Security Architecture
@@ -368,12 +369,12 @@ stages:
       - Auto on push to main
       - AzureWebApp@1 to spendbear-api-dev
       - Apply app settings from variable group
-      - Smoke test /health
+      - Smoke test /health/ready
   - DeployProduction:
       - Manual trigger only (deployTarget=production)
       - Requires approval gate in Azure DevOps Environments
       - AzureWebApp@1 to spendbear-api
-      - Smoke test /health
+      - Smoke test /health/ready
 ```
 
 ## Performance Considerations
@@ -416,9 +417,8 @@ stages:
 ## Disaster Recovery
 
 ### Backup Strategy
-- Database: Daily automated backups (30-day retention)
-- Point-in-time recovery: 7 days
-- Geo-redundant storage
+- Neon's history, for going back to an earlier moment. How far depends on the plan
+- Steps and restore test: [OPERATIONS.md](./OPERATIONS.md)
 
 ### RTO/RPO Targets
 - RTO (Recovery Time): 4 hours

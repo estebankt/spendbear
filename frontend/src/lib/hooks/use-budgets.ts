@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { apiErrorMessage } from '@/lib/api/client';
 import { budgetApi } from '@/lib/api/endpoints';
 import type { BudgetListParams } from '@/lib/api/types';
 import type { CreateBudgetInput, UpdateBudgetInput } from '@/lib/api/schemas';
@@ -20,8 +21,8 @@ export function useCreateBudget() {
       queryClient.invalidateQueries({ queryKey: ['budgets'] });
       toast.success('Budget created');
     },
-    onError: () => {
-      toast.error('Failed to create budget');
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Failed to create budget'));
     },
   });
 }
@@ -36,8 +37,8 @@ export function useUpdateBudget() {
       queryClient.invalidateQueries({ queryKey: ['budgets'] });
       toast.success('Budget updated');
     },
-    onError: () => {
-      toast.error('Failed to update budget');
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Failed to update budget'));
     },
   });
 }
@@ -51,8 +52,8 @@ export function useDeleteBudget() {
       queryClient.invalidateQueries({ queryKey: ['budgets'] });
       toast.success('Budget deleted');
     },
-    onError: () => {
-      toast.error('Failed to delete budget');
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Failed to delete budget'));
     },
   });
 }

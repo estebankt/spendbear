@@ -4,12 +4,13 @@ import YourData from '@/components/dashboard/settings/YourData';
 import Card from '@/components/ui/Card';
 import PageHeader from '@/components/ui/PageHeader';
 import { SkeletonRows } from '@/components/ui/Skeleton';
-import StateMessage from '@/components/ui/StateMessage';
+import LoadError from '@/components/ui/LoadError';
 import { useCurrentUser } from '@/lib/hooks/use-identity';
 import { cn } from '@/lib/utils';
 
 export default function SettingsPage() {
-  const { data: user, isLoading, isError } = useCurrentUser();
+  const query = useCurrentUser();
+  const { data: user, isLoading } = query;
 
   const details = [
     { label: 'First name', value: user?.firstName || 'Not set' },
@@ -26,8 +27,8 @@ export default function SettingsPage() {
         <Card title="Profile">
           {isLoading ? (
             <SkeletonRows rows={4} label="Loading profile" />
-          ) : isError ? (
-            <StateMessage kind="error" title="Your profile could not be loaded" description="Reload the page to try again." />
+          ) : !user ? (
+            <LoadError title="Your profile could not be loaded" query={query} />
           ) : (
             <dl className="divide-y">
               {details.map(({ label, value, mono }) => (

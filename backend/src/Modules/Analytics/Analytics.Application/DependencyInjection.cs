@@ -18,6 +18,7 @@ public static class DependencyInjection
         services.AddScoped<IEventHandler<TransactionDeletedEvent>, TransactionChangedEventHandler>();
 
         services.AddScoped<Features.Queries.GetMonthlySummary.GetMonthlySummaryHandler>();
+        services.AddScoped<Features.Queries.GetRangeSummary.GetRangeSummaryHandler>();
         services.AddScoped<RebuildAnalyticsHandler>();
         services.AddScoped<MonthlySnapshotCalculator>();
 

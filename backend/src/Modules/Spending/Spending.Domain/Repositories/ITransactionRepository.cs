@@ -25,6 +25,9 @@ public interface ITransactionRepository : IRepository<Transaction>
         int pageSize,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Every matching transaction, newest first.</summary>
+    Task<List<Transaction>> GetAllAsync(TransactionFilter filter, CancellationToken cancellationToken = default);
+
     /// <summary>Count and sums of every matching transaction, not only of one page.</summary>
     Task<TransactionTotals> GetTotalsAsync(TransactionFilter filter, CancellationToken cancellationToken = default);
 

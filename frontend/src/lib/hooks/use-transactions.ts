@@ -1,6 +1,8 @@
 import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api/client';
+import { todayForInput } from '@/lib/dates';
+import { saveFile } from '@/lib/save-file';
 import { refreshMoney } from './refresh-money';
 import { transactionApi } from '@/lib/api/endpoints';
 import type { TransactionListParams } from '@/lib/api/types';
@@ -11,6 +13,16 @@ export function useTransactions(params?: TransactionListParams) {
     queryKey: ['transactions', params],
     queryFn: () => transactionApi.list(params),
     placeholderData: keepPreviousData, // The list stays visible while a search or page loads
+  });
+}
+
+export function useExportTransactions() {
+  return useMutation({
+    mutationFn: (params: TransactionListParams) => transactionApi.exportCsv(params),
+    onSuccess: (file) => saveFile(file, `spendbear-transactions-${todayForInput()}.csv`),
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Failed to download the transactions'));
+    },
   });
 }
 

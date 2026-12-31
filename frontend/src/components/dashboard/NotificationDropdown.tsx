@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { useDismiss } from '@/lib/hooks/use-dismiss';
 import { useCurrentUser } from '@/lib/hooks/use-identity';
 import { useMarkNotificationRead, useNotifications, useUnreadCount } from '@/lib/hooks/use-notifications';
 import { cn, formatDate } from '@/lib/utils';
@@ -22,20 +23,7 @@ export default function NotificationDropdown() {
   
   const notifications = notificationsData?.items || [];
 
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    }
-    
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [isOpen]);
+  useDismiss(dropdownRef, isOpen, useCallback(() => setIsOpen(false), []));
 
   const handleMarkRead = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();

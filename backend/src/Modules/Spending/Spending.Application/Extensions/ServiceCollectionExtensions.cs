@@ -4,6 +4,7 @@ using Spending.Application.Features.Categories.GetCategories;
 using Spending.Application.Features.Transactions.CreateTransaction;
 using Spending.Application.Features.Transactions.UpdateTransaction;
 using Spending.Application.Features.Transactions.DeleteTransaction;
+using Spending.Application.Features.Transactions.ExportTransactions;
 using Spending.Application.Features.Transactions.GetTransactions;
 using Spending.Application.Integrations;
 using StatementImport.Domain.Events;
@@ -20,6 +21,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<UpdateTransactionHandler>();
         services.AddScoped<DeleteTransactionHandler>();
         services.AddScoped<GetTransactionsHandler>();
+        services.AddScoped<ExportTransactionsHandler>();
 
         // Register category handlers
         services.AddScoped<CreateCategoryHandler>();

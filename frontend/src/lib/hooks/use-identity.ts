@@ -4,7 +4,7 @@ import { apiErrorMessage } from '@/lib/api/client';
 import { identityApi } from '@/lib/api/endpoints';
 import { todayForInput } from '@/lib/dates';
 import { saveFile } from '@/lib/save-file';
-import type { RegisterUserInput } from '@/lib/api/schemas';
+import type { RegisterUserInput, UpdateProfileInput } from '@/lib/api/schemas';
 
 export function useCurrentUser() {
   return useQuery({
@@ -20,6 +20,30 @@ export function useRegister() {
     mutationFn: (input: RegisterUserInput) => identityApi.register(input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['identity', 'me'] });
+    },
+  });
+}
+
+export function useUpdateProfile() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: UpdateProfileInput) => identityApi.update(input),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['identity', 'me'] });
+      toast.success('Name saved');
+    },
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Failed to save your name'));
+    },
+  });
+}
+
+export function usePasswordReset() {
+  return useMutation({
+    mutationFn: identityApi.sendPasswordReset,
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'The email could not be sent. Try again.'));
     },
   });
 }

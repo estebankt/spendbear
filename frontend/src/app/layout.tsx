@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Auth0Provider } from "@auth0/nextjs-auth0/client";
 import { Toaster } from "sonner";
 import QueryProvider from "@/lib/providers/QueryProvider";
+import { THEME_SCRIPT } from "@/lib/theme";
 import { icons, mono, sans } from "./fonts";
 import "./globals.css";
 
@@ -16,7 +17,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${sans.variable} ${mono.variable} ${icons.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${sans.variable} ${mono.variable} ${icons.variable}`}>
+      <head>
+        {/* Before anything is drawn, so a chosen theme doesn't flash */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="font-sans antialiased">
         <Auth0Provider>
           <QueryProvider>

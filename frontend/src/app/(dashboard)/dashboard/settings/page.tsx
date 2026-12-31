@@ -1,60 +1,20 @@
-'use client';
-
+import Alerts from '@/components/dashboard/settings/Alerts';
+import Appearance from '@/components/dashboard/settings/Appearance';
+import Profile from '@/components/dashboard/settings/Profile';
+import Security from '@/components/dashboard/settings/Security';
 import YourData from '@/components/dashboard/settings/YourData';
-import Card from '@/components/ui/Card';
 import PageHeader from '@/components/ui/PageHeader';
-import { SkeletonRows } from '@/components/ui/Skeleton';
-import LoadError from '@/components/ui/LoadError';
-import { useCurrentUser } from '@/lib/hooks/use-identity';
-import { cn } from '@/lib/utils';
 
 export default function SettingsPage() {
-  const query = useCurrentUser();
-  const { data: user, isLoading } = query;
-
-  const details = [
-    { label: 'First name', value: user?.firstName || 'Not set' },
-    { label: 'Last name', value: user?.lastName || 'Not set' },
-    { label: 'Email', value: user?.email },
-    { label: 'User ID', value: user?.id, mono: true },
-  ];
-
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader title="Settings" />
-
       <div className="grid gap-4">
-        <Card title="Profile">
-          {isLoading ? (
-            <SkeletonRows rows={4} label="Loading profile" />
-          ) : !user ? (
-            <LoadError title="Your profile could not be loaded" query={query} />
-          ) : (
-            <dl className="divide-y">
-              {details.map(({ label, value, mono }) => (
-                <div key={label} className="grid gap-x-4 px-card py-2.5 text-sm sm:grid-cols-[10rem_1fr]">
-                  <dt className="text-muted">{label}</dt>
-                  <dd className={cn('break-words text-ink', mono && 'font-mono text-[13px]')}>{value}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-        </Card>
-
+        <Profile />
+        <Appearance />
+        <Alerts />
+        <Security />
         <YourData />
-
-        <Card title="Not available yet">
-          <ul className="divide-y text-sm">
-            <li className="px-card py-2.5">
-              <span className="font-medium text-ink">Security.</span>{' '}
-              <span className="text-muted">Password and authentication settings.</span>
-            </li>
-            <li className="px-card py-2.5">
-              <span className="font-medium text-ink">Notifications.</span>{' '}
-              <span className="text-muted">How you want to be alerted.</span>
-            </li>
-          </ul>
-        </Card>
       </div>
     </div>
   );

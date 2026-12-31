@@ -23,6 +23,7 @@ public static class DependencyInjection
             migrationsHistoryTableSchema: "notifications");
 
         services.AddScoped<INotificationRepository, NotificationRepository>();
+        services.AddScoped<IAlertPreferencesRepository, AlertPreferencesRepository>();
         services.AddScoped<Notifications.Application.Abstractions.INotificationsUnitOfWork, UnitOfWork>();
 
         services.AddScoped<IUserDataStore, NotificationsUserDataStore>();

@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { createBudgetSchema, type CreateBudgetInput } from '@/lib/api/schemas';
 import { useCreateBudget, useUpdateBudget } from '@/lib/hooks/use-budgets';
 import { useCategories } from '@/lib/hooks/use-categories';
+import { useAlertPreferences } from '@/lib/hooks/use-notifications';
 import { todayForInput } from '@/lib/dates';
 import Button from '@/components/ui/Button';
 import Dialog from '@/components/ui/Dialog';
@@ -20,10 +21,24 @@ interface BudgetFormDialogProps {
 export default function BudgetFormDialog({ open, onOpenChange, budget }: BudgetFormDialogProps) {
   // Mounted only while open, so each time starts with the right values. Don't use react-hook-form's
   // `reset` for that: with React's compiler on, the form then ignores what the customer types.
-  return open ? <BudgetForm budget={budget} onClose={() => onOpenChange(false)} /> : null;
+  const { data: preferences } = useAlertPreferences();
+  return open ? (
+    <BudgetForm
+      budget={budget}
+      defaultWarning={preferences?.defaultWarningPercent ?? 80}
+      onClose={() => onOpenChange(false)}
+    />
+  ) : null;
 }
 
-function BudgetForm({ budget, onClose }: { budget: ApiBudget | null; onClose: () => void }) {
+interface BudgetFormProps {
+  budget: ApiBudget | null;
+  /** Percentage suggested for a new budget */
+  defaultWarning: number;
+  onClose: () => void;
+}
+
+function BudgetForm({ budget, defaultWarning, onClose }: BudgetFormProps) {
   const { data: categories = [] } = useCategories();
   const createMutation = useCreateBudget();
   const updateMutation = useUpdateBudget();
@@ -53,7 +68,7 @@ function BudgetForm({ budget, onClose }: { budget: ApiBudget | null; onClose: ()
           period: 'Monthly',
           startDate: todayForInput(),
           categoryId: null,
-          warningThreshold: 80,
+          warningThreshold: defaultWarning,
         },
   });
 

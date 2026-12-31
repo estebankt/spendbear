@@ -31,6 +31,20 @@ What the alerts mean:
 - **`/health/events`**: a total, budget or alert may be behind. Find "Critical" in the log, fix the cause, then run `scripts/replay-failed-events.sql`. See [OUTBOX_PATTERN_SUMMARY.md](./OUTBOX_PATTERN_SUMMARY.md). A failed statement import adds its transactions when it is replayed, and the customer may have added them by hand since.
 - **"OpenAI refuses our requests"** in the log: the key, the model or the credit. Statement import doesn't work until that is fixed.
 
+## Removing logins from Auth0
+
+When a customer deletes their account, the API also removes their login from Auth0. That needs an application with access to Auth0's Management API. Without it the customer's data is still deleted, but the login stays behind and the log says "A login stays behind in Auth0".
+
+Set up once per Auth0 tenant:
+
+1. In Auth0, under Applications, create a **Machine to Machine** application, for example "SpendBear account removal".
+2. Authorize it for the **Auth0 Management API** with only the `delete:users` permission.
+3. In the Azure portal, open the API's app and add under Environment variables: `Auth0__ManagementClientId` and `Auth0__ManagementClientSecret`.
+4. If `Auth0__Domain` is a custom domain, also add `Auth0__ManagementDomain` with the original one (`<tenant>.us.auth0.com`).
+5. Create a customer on staging, delete the account, and check that it is gone under User Management.
+
+If Auth0 can't be reached, the customer is asked to try again. Everything except the login is deleted by then.
+
 ## Undo a release
 
 Undo the backend and the frontend together if the release changed both.

@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import { test, expect, addTransactions, signIn } from './support/customer';
+import { STAND_IN_URL } from './support/environment';
 
-test('a customer can download and delete their data', async ({ page, customer }) => {
+test('a customer can download and delete their data', async ({ page, customer, request }) => {
   await addTransactions(page, ['Lunch', 'Dinner']);
 
   const download = page.waitForEvent('download');
@@ -18,6 +19,8 @@ test('a customer can download and delete their data', async ({ page, customer })
   await confirm.click();
   expect((await deleted).status()).toBe(204);
   await page.waitForURL(/logout/);
+  const calls = await (await request.get(`${STAND_IN_URL}/calls`, { ignoreHTTPSErrors: true })).json();
+  expect(calls).toContain(`removed auth0|${customer}`);
 });
 
 test('an unverified email address has to be confirmed first', async ({ page, request }) => {

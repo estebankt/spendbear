@@ -28,6 +28,8 @@ ASPNETCORE_ENVIRONMENT=Development \
 ASPNETCORE_URLS=http://127.0.0.1:5109 \
 Auth0__Domain=localhost:9443 \
 Auth0__Audience=api \
+Auth0__ManagementClientId=test \
+Auth0__ManagementClientSecret=test \
 OpenAI__ApiKey=test \
 OpenAI__Endpoint=https://localhost:9443/v1 \
 ConnectionStrings__DefaultConnection="Host=127.0.0.1;Port=55433;Database=spendbear;Username=postgres;Password=postgres" \

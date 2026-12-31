@@ -1,5 +1,6 @@
 'use client';
 
+import { useCurrentUser } from '@/lib/hooks/use-identity';
 import { getFirstName } from '@/lib/utils';
 import Button from '@/components/ui/Button';
 import Icon from '@/components/ui/Icon';
@@ -12,7 +13,9 @@ interface DashboardHeaderProps {
 }
 
 export default function DashboardHeader({ user }: DashboardHeaderProps) {
-  const greeting = user.name ? `Hi, ${getFirstName(user.name)}.` : 'Hi.';
+  const { data: account } = useCurrentUser();
+  const name = account?.firstName || (user.name && getFirstName(user.name));
+  const greeting = name ? `Hi, ${name}.` : 'Hi.';
 
   return (
     <PageHeader title="Dashboard" description={`${greeting} Totals are for this month.`}>

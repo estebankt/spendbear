@@ -5,6 +5,7 @@ import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import Dialog from '@/components/ui/Dialog';
 import Field from '@/components/ui/Field';
+import SettingRow from './SettingRow';
 import { useDeleteAccount, useExportData } from '@/lib/hooks/use-identity';
 
 const CONFIRMATION = 'DELETE';
@@ -15,25 +16,17 @@ export default function YourData() {
 
   return (
     <Card title="Your data">
-      <ul className="divide-y text-sm">
-        <li className="flex flex-wrap items-center justify-between gap-3 px-card py-3">
-          <div>
-            <p className="font-medium text-ink">Download a copy</p>
-            <p className="text-muted">Everything SpendBear stores about you, as a JSON file.</p>
-          </div>
+      <ul className="divide-y">
+        <SettingRow title="Download a copy" description="Everything SpendBear stores about you, as a JSON file.">
           <Button variant="secondary" size="sm" onClick={() => exportData.mutate()} disabled={exportData.isPending}>
             {exportData.isPending ? 'Preparing...' : 'Download'}
           </Button>
-        </li>
-        <li className="flex flex-wrap items-center justify-between gap-3 px-card py-3">
-          <div>
-            <p className="font-medium text-ink">Delete your account</p>
-            <p className="text-muted">Removes all your data. This cannot be undone.</p>
-          </div>
+        </SettingRow>
+        <SettingRow title="Delete your account" description="Removes all your data and your login. This cannot be undone.">
           <Button variant="danger" size="sm" onClick={() => setIsDeleting(true)}>
             Delete account
           </Button>
-        </li>
+        </SettingRow>
       </ul>
       {isDeleting && <DeleteAccountDialog onClose={() => setIsDeleting(false)} />}
     </Card>
@@ -56,8 +49,8 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
       >
         <div className="space-y-3 p-card">
           <p className="text-sm text-muted">
-            Your transactions, budgets, categories, alerts and imported statements are deleted right
-            away and cannot be recovered. Download a copy first if you want to keep them.
+            Your transactions, budgets, categories, alerts, imported statements and login are deleted
+            right away and cannot be recovered. Download a copy first if you want to keep them.
           </p>
           <Field label={`Type ${CONFIRMATION} to confirm`}>
             <input

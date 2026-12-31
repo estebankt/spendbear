@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api/client';
 import { notificationApi } from '@/lib/api/endpoints';
-import type { NotificationListParams } from '@/lib/api/types';
+import type { ApiAlertPreferences, NotificationListParams } from '@/lib/api/types';
 
 export function useNotifications(params?: NotificationListParams, enabled = true) {
   return useQuery({
@@ -32,6 +32,30 @@ export function useMarkNotificationRead() {
     },
     onError: (error) => {
       toast.error(apiErrorMessage(error, 'Failed to mark as read'));
+    },
+  });
+}
+
+const PREFERENCES = ['alert-preferences'];
+
+export function useAlertPreferences() {
+  return useQuery({ queryKey: PREFERENCES, queryFn: notificationApi.preferences });
+}
+
+/** Shows the change right away, and takes it back if saving fails. */
+export function useSaveAlertPreferences() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    scope: { id: 'alert-preferences' }, // One after the other, so the last change wins
+    mutationFn: (input: ApiAlertPreferences) => notificationApi.savePreferences(input),
+    onMutate: async (input) => {
+      await queryClient.cancelQueries({ queryKey: PREFERENCES });
+      queryClient.setQueryData(PREFERENCES, input);
+    },
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Failed to save the change'));
+      queryClient.invalidateQueries({ queryKey: PREFERENCES });
     },
   });
 }

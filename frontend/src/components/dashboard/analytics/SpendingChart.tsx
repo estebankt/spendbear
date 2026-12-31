@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Card from '@/components/ui/Card';
+import SegmentedControl from '@/components/ui/SegmentedControl';
 import { daysIn, formatCalendarDate, formatRange, todayForInput, type DateRange } from '@/lib/dates';
 import { groupingsFor, spendingBars, type Grouping, type SpendingBar } from '@/lib/spending-chart';
 import { cn, formatCurrency } from '@/lib/utils';
@@ -53,22 +54,14 @@ export default function SpendingChart({ range, daily }: SpendingChartProps) {
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-card py-2">
         <h2 className="text-sm font-semibold text-ink">Spending over time</h2>
         {groupings.length > 1 && (
-          <div role="group" aria-label="Group by" className="flex rounded-control border border-control p-0.5">
-            {(['day', 'week', 'month'] as const).filter((option) => groupings.includes(option)).map((option) => (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={option === grouping}
-                onClick={() => { setChosen(option); setActiveIndex(null); }}
-                className={cn(
-                  'h-7 rounded-[3px] px-2.5 text-xs transition-colors',
-                  option === grouping ? 'bg-accent font-medium text-on-accent' : 'text-muted hover:bg-sunken hover:text-ink'
-                )}
-              >
-                {NAMES[option]}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            label="Group by"
+            options={(['day', 'week', 'month'] as const)
+              .filter((option) => groupings.includes(option))
+              .map((option) => ({ value: option, label: NAMES[option] }))}
+            value={grouping}
+            onChange={(option) => { setChosen(option); setActiveIndex(null); }}
+          />
         )}
       </div>
 

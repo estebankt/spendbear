@@ -43,6 +43,12 @@ export const registerUserSchema = z.object({
   lastName: z.string().min(1),
 });
 
+export const updateProfileSchema = z.object({
+  firstName: z.string().trim().min(1, 'First name is required').max(100),
+  lastName: z.string().trim().max(100),
+});
+
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export type CreateTransactionInput = z.infer<typeof createTransactionSchema>;
 export type UpdateTransactionInput = z.infer<typeof updateTransactionSchema>;
 export type CreateBudgetInput = z.infer<typeof createBudgetSchema>;

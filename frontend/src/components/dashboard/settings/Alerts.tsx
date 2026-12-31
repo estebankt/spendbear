@@ -31,7 +31,7 @@ export default function Alerts() {
   return (
     <Card title="Alerts" description="Shown under the bell in SpendBear">
       <ul className="divide-y">
-        <SettingRow title="Near a limit" description="When a budget reaches its warning percentage.">
+        <SettingRow title="Near a limit" description="When a budget reaches one of its percentages.">
           <Switch label="Near a limit" checked={preferences.nearLimit} onChange={(nearLimit) => change({ nearLimit })} />
         </SettingRow>
         <SettingRow title="Over a limit" description="When you spend more than a budget allows.">

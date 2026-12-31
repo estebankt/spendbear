@@ -46,6 +46,17 @@ public class StatementUploadRepository : BaseRepository<StatementUpload>, IState
             .ExecuteUpdateAsync(set => set.SetProperty(s => s.StatementText, (string?)null), cancellationToken);
     }
 
+    public async Task ReplaceCategoryAsync(
+        Guid userId, Guid oldCategoryId, Guid newCategoryId, CancellationToken cancellationToken = default)
+    {
+        var rows = _context.Set<StatementUpload>().Where(s => s.UserId == userId).SelectMany(s => s.ParsedTransactions);
+
+        await rows.Where(t => t.SuggestedCategoryId == oldCategoryId)
+            .ExecuteUpdateAsync(set => set.SetProperty(t => t.SuggestedCategoryId, newCategoryId), cancellationToken);
+        await rows.Where(t => t.ConfirmedCategoryId == oldCategoryId)
+            .ExecuteUpdateAsync(set => set.SetProperty(t => t.ConfirmedCategoryId, newCategoryId), cancellationToken);
+    }
+
     public Task<List<StatementUploadSummary>> GetSummariesAsync(Guid userId, CancellationToken cancellationToken = default)
         => _context.Set<StatementUpload>()
             .Where(s => s.UserId == userId)

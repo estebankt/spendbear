@@ -30,9 +30,24 @@ public sealed class Budget : AggregateRoot
     public Guid UserId { get; private set; }
     public Guid? CategoryId { get; private set; } // Null = all categories
     public decimal CurrentSpent { get; private set; }
-    public decimal WarningThreshold { get; private set; } // Percentage (e.g., 80 for 80%)
+
+    /// <summary>The highest alert level. From here on the budget counts as near its limit.</summary>
+    public decimal WarningThreshold { get; private set; }
+
+    // Empty for budgets from before there could be several levels
+    private List<decimal> _alertLevels = [];
+
+    /// <summary>Percentages at which the customer gets an alert, lowest first.</summary>
+    public IReadOnlyList<decimal> AlertLevels => _alertLevels.Count > 0 ? _alertLevels : [WarningThreshold];
+
+    /// <summary>The highest level already reported in this period, so each is reported once.</summary>
+    public decimal? AlertedLevel { get; private set; }
+
     public bool IsExceeded { get; private set; }
     public bool WarningTriggered { get; private set; }
+
+    /// <summary>A paused budget still counts and renews, but sends no alerts.</summary>
+    public bool IsPaused { get; private set; }
 
     /// <summary>Shared by every period of the same budget.</summary>
     public Guid SeriesId { get; private set; }
@@ -60,9 +75,12 @@ public sealed class Budget : AggregateRoot
         DateTime startDate,
         Guid userId,
         Guid? categoryId = null,
-        decimal warningThreshold = 80)
+        params IReadOnlyCollection<decimal> alertLevels)
     {
-        var error = Validate(name, amount, warningThreshold);
+        if (alertLevels.Count == 0)
+            alertLevels = [80];
+
+        var error = Validate(name, amount, alertLevels);
         if (error != null)
             return Result.Failure<Budget>(error);
 
@@ -74,7 +92,7 @@ public sealed class Budget : AggregateRoot
 
         var id = Guid.NewGuid();
         return Result.Success(CreatePeriod(
-            id, id, name, amount, currency, period, startDate, startDate, userId, categoryId, warningThreshold));
+            id, id, name, amount, currency, period, startDate, startDate, userId, categoryId, alertLevels));
     }
 
     /// <summary>
@@ -87,9 +105,9 @@ public sealed class Budget : AggregateRoot
         BudgetPeriod period,
         DateTime startDate,
         Guid? categoryId,
-        decimal warningThreshold)
+        params IReadOnlyCollection<decimal> alertLevels)
     {
-        var error = Validate(name, amount, warningThreshold);
+        var error = Validate(name, amount, alertLevels);
         if (error != null)
             return Result.Failure(error);
 
@@ -103,11 +121,13 @@ public sealed class Budget : AggregateRoot
         StartDate = startDate;
         EndDate = LastMomentBefore(NextPeriodStart());
         CategoryId = categoryId;
-        WarningThreshold = warningThreshold;
+        SetAlertLevels(alertLevels);
 
         // Only clears flags. A newly crossed limit is reported by UpdateSpent.
         IsExceeded = IsExceeded && IsOverLimit();
         WarningTriggered = WarningTriggered && IsOverThreshold();
+        if (AlertedLevel > (ReachedLevel() ?? -1))
+            AlertedLevel = ReachedLevel();
 
         RaiseDomainEvent(new BudgetUpdatedEvent(Id, UserId));
         return Result.Success();
@@ -125,13 +145,16 @@ public sealed class Budget : AggregateRoot
         SpentCalculatedAt = now;
 
         var newlyExceeded = !IsExceeded && IsOverLimit();
-        var newlyWarned = !WarningTriggered && IsOverThreshold();
+        var reached = ReachedLevel();
+        var newlyWarned = reached is not null && (AlertedLevel is null || reached > AlertedLevel);
 
         IsExceeded = IsOverLimit();
         WarningTriggered = IsOverThreshold();
+        AlertedLevel = reached;
 
-        // Nobody needs an alert about a period that is over
-        if (HasEnded(now))
+        // Nobody needs an alert about a period that is over. What a paused budget reaches is
+        // remembered above, so resuming it doesn't send old alerts.
+        if (HasEnded(now) || IsPaused)
             return;
 
         if (newlyExceeded)
@@ -142,7 +165,7 @@ public sealed class Budget : AggregateRoot
         else if (newlyWarned && !IsExceeded)
         {
             RaiseDomainEvent(new BudgetWarningEvent(
-                Id, UserId, Name, Amount, CurrentSpent, PercentageUsed, WarningThreshold));
+                Id, UserId, Name, Amount, CurrentSpent, PercentageUsed, reached!.Value));
         }
     }
 
@@ -156,10 +179,17 @@ public sealed class Budget : AggregateRoot
 
         IsLatestPeriod = false;
 
-        return Result.Success(CreatePeriod(
+        var next = CreatePeriod(
             Guid.NewGuid(), SeriesId, Name, Amount, Currency, Period,
-            NextPeriodStart(), AnchorDate, UserId, CategoryId, WarningThreshold));
+            NextPeriodStart(), AnchorDate, UserId, CategoryId, AlertLevels);
+        next.IsPaused = IsPaused;
+        return Result.Success(next);
     }
+
+    public void SetPaused(bool isPaused) => IsPaused = isPaused;
+
+    /// <summary>Its category was deleted. Work out the spending again afterwards.</summary>
+    public void MoveToCategory(Guid categoryId) => CategoryId = categoryId;
 
     /// <summary>Makes this the period that renews again, after later ones were removed.</summary>
     public void MarkAsLatestPeriod() => IsLatestPeriod = true;
@@ -182,6 +212,15 @@ public sealed class Budget : AggregateRoot
 
     private bool IsOverThreshold() => CurrentSpent > 0 && PercentageUsed >= WarningThreshold;
 
+    private decimal? ReachedLevel() =>
+        CurrentSpent > 0 ? AlertLevels.Where(level => PercentageUsed >= level).Select(level => (decimal?)level).Max() : null;
+
+    private void SetAlertLevels(IReadOnlyCollection<decimal> levels)
+    {
+        _alertLevels = levels.Distinct().Order().ToList();
+        WarningThreshold = _alertLevels[^1];
+    }
+
     private static Budget CreatePeriod(
         Guid id,
         Guid seriesId,
@@ -193,7 +232,7 @@ public sealed class Budget : AggregateRoot
         DateTime anchorDate,
         Guid userId,
         Guid? categoryId,
-        decimal warningThreshold)
+        IReadOnlyCollection<decimal> alertLevels)
     {
         var budget = new Budget(id)
         {
@@ -206,9 +245,9 @@ public sealed class Budget : AggregateRoot
             AnchorDate = anchorDate,
             UserId = userId,
             CategoryId = categoryId,
-            WarningThreshold = warningThreshold,
             IsLatestPeriod = true
         };
+        budget.SetAlertLevels(alertLevels);
         budget.EndDate = LastMomentBefore(budget.NextPeriodStart());
 
         budget.RaiseDomainEvent(new BudgetCreatedEvent(id, userId, name, amount, currency, categoryId));
@@ -240,7 +279,7 @@ public sealed class Budget : AggregateRoot
     // A microsecond is the smallest step PostgreSQL stores, so no transaction falls between periods
     private static DateTime LastMomentBefore(DateTime date) => date.AddMicroseconds(-1);
 
-    private static Error? Validate(string name, decimal amount, decimal warningThreshold)
+    private static Error? Validate(string name, decimal amount, IReadOnlyCollection<decimal> alertLevels)
     {
         if (string.IsNullOrWhiteSpace(name))
             return new Error("Budget.InvalidName", "Budget name cannot be empty");
@@ -251,8 +290,11 @@ public sealed class Budget : AggregateRoot
         if (amount <= 0)
             return new Error("Budget.InvalidAmount", "Budget amount must be greater than zero");
 
-        if (warningThreshold < 0 || warningThreshold > 100)
-            return new Error("Budget.InvalidThreshold", "Warning threshold must be between 0 and 100");
+        if (alertLevels.Count is 0 or > 5)
+            return new Error("Budget.InvalidAlertLevels", "Choose between 1 and 5 alert levels");
+
+        if (alertLevels.Any(level => level is < 0 or > 100))
+            return new Error("Budget.InvalidThreshold", "Alert levels must be between 0 and 100");
 
         return null;
     }

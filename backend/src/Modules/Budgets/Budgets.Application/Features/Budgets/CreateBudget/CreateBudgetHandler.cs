@@ -39,7 +39,7 @@ public sealed class CreateBudgetHandler
             command.StartDate,
             userId,
             command.CategoryId,
-            command.WarningThreshold
+            command.AlertLevels ?? [command.WarningThreshold]
         );
 
         if (budgetResult.IsFailure)

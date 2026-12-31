@@ -27,6 +27,9 @@ public static class CreateTransactionValidator
         if (command.Description.Length > 500)
             return Result.Failure(new Error("CreateTransaction.InvalidDescription", "Description cannot exceed 500 characters."));
 
+        if (command.Notes?.Length > 1000)
+            return Result.Failure(new Error("CreateTransaction.InvalidNotes", "Notes cannot exceed 1000 characters."));
+
         return Result.Success();
     }
 }

@@ -131,7 +131,7 @@ public class TransactionTests
         var newType = TransactionType.Income;
 
         // Act
-        transaction.Update(newMoney, newDate, newDescription, newCategoryId, newType);
+        transaction.Update(newMoney, newDate, newDescription, newCategoryId, newType, " With Ana ");
 
         // Assert
         transaction.Amount.Should().Be(newMoney);
@@ -139,6 +139,7 @@ public class TransactionTests
         transaction.Description.Should().Be(newDescription);
         transaction.CategoryId.Should().Be(newCategoryId);
         transaction.Type.Should().Be(newType);
+        transaction.Notes.Should().Be("With Ana");
         transaction.UserId.Should().Be(userId); // UserId should not change
     }
 
@@ -164,7 +165,7 @@ public class TransactionTests
         var newType = TransactionType.Income;
 
         // Act
-        transaction.Update(newMoney, newDate, newDescription, newCategoryId, newType);
+        transaction.Update(newMoney, newDate, newDescription, newCategoryId, newType, " With Ana ");
 
         // Assert
         transaction.DomainEvents.Should().HaveCount(1);

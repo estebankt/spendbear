@@ -16,7 +16,7 @@ export interface Transaction {
   date: string; // ISO date string
   amount: number;
   type: TransactionType;
-  description?: string;
+  notes?: string;
   currency: string;
 }
 
@@ -41,6 +41,8 @@ export interface CategoryBudget {
   percentageUsed: number;
   period: BudgetPeriod;
   warningThreshold: number; // percentage
+  /** Sends no alerts, and is left out of the totals */
+  isPaused: boolean;
   isOverBudget: boolean;
   isNearLimit: boolean; // >= warningThreshold
 }

@@ -2,6 +2,7 @@ using Budgets.Application.Features.Budgets.CreateBudget;
 using Budgets.Application.Features.Budgets.DeleteBudget;
 using Budgets.Application.Features.Budgets.GetBudgets;
 using Budgets.Application.Features.Budgets.UpdateBudget;
+using Budgets.Application.Features.Budgets.PauseBudget;
 using Budgets.Application.Features.Budgets.RecalculateBudget;
 using Budgets.Application.Features.Budgets.RenewBudget;
 using Budgets.Application.Features.EventHandlers;
@@ -22,6 +23,7 @@ public static class DependencyInjection
         services.AddScoped<GetBudgetsHandler>();
         services.AddScoped<UpdateBudgetHandler>();
         services.AddScoped<DeleteBudgetHandler>();
+        services.AddScoped<PauseBudgetHandler>();
         services.AddScoped<RecalculateBudgetHandler>();
         services.AddScoped<RenewBudgetHandler>();
         services.AddScoped<BudgetSpendingCalculator>();
@@ -30,6 +32,7 @@ public static class DependencyInjection
         services.AddScoped<IEventHandler<TransactionCreatedEvent>, TransactionChangedEventHandler>();
         services.AddScoped<IEventHandler<TransactionUpdatedEvent>, TransactionChangedEventHandler>();
         services.AddScoped<IEventHandler<TransactionDeletedEvent>, TransactionChangedEventHandler>();
+        services.AddScoped<IEventHandler<CategoryDeletedEvent>, CategoryDeletedEventHandler>();
         services.AddScoped<IEventHandler<BudgetCreatedEvent>, RecalculateBudgetHandler>();
 
         return services;

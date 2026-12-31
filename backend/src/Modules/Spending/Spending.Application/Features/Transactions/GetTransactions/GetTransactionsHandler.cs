@@ -22,15 +22,7 @@ public sealed class GetTransactionsHandler
         var transactions = await _transactionRepository.GetPageAsync(filter, query.PageNumber, query.PageSize, cancellationToken);
         var totals = await _transactionRepository.GetTotalsAsync(filter, cancellationToken);
 
-        var dtos = transactions.Select(t => new TransactionDto(
-            t.Id,
-            t.Amount.Amount,
-            t.Amount.Currency,
-            t.Date,
-            t.Description,
-            t.CategoryId,
-            t.Type
-        )).ToList();
+        var dtos = transactions.Select(TransactionDto.FromEntity).ToList();
 
         return Result.Success(new TransactionPage(dtos, totals, query.PageNumber, query.PageSize));
     }

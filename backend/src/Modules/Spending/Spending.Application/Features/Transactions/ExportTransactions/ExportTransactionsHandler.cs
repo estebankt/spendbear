@@ -23,7 +23,7 @@ public sealed class ExportTransactionsHandler
         var categories = (await _categories.GetAllAvailableCategoriesForUserAsync(filter.UserId, cancellationToken))
             .ToDictionary(c => c.Id, c => c.Name);
 
-        var csv = new StringBuilder("Date,Description,Category,Type,Amount,Currency\r\n");
+        var csv = new StringBuilder("Date,Description,Category,Type,Amount,Currency,Notes\r\n");
         foreach (var transaction in transactions)
         {
             // Spending is negative, so a spreadsheet can add the column up
@@ -34,7 +34,8 @@ public sealed class ExportTransactionsHandler
                     Text(categories.GetValueOrDefault(transaction.CategoryId, "Unknown")),
                     transaction.Type,
                     amount.ToString("0.00", CultureInfo.InvariantCulture),
-                    Text(transaction.Amount.Currency))
+                    Text(transaction.Amount.Currency),
+                    Text(transaction.Notes ?? ""))
                 .Append("\r\n");
         }
         return csv.ToString();

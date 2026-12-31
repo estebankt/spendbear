@@ -47,6 +47,7 @@ test('a budget follows the spending, and alerts when it is exceeded', async ({ p
   await page.getByRole('button', { name: /^Edit/ }).first().click();
   await expect(dialog.getByLabel('Name')).toHaveValue('Everything');
   await dialog.getByLabel('Amount', { exact: true }).fill('75');
+  await dialog.getByText('50%').click();
   await dialog.getByRole('button', { name: 'Save changes' }).click();
   await expect(dialog).toBeHidden();
 
@@ -86,4 +87,10 @@ test('budget totals keep periods apart and count nothing twice', async ({ page, 
   await expect(page.getByText('of $9,000.00', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('$11,300.00')).toHaveCount(0);
   await expect(page.getByText('One category', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Pause Everything budget' }).click();
+  await expect(page.getByText(/^Paused,/)).toBeVisible();
+  await expect(page.getByText('of $300.00', { exact: true }).first()).toBeVisible(); // The total without it
+  await page.getByRole('button', { name: 'Resume Everything budget' }).click();
+  await expect(page.getByText('of $2,000.00', { exact: true }).first()).toBeVisible();
 });

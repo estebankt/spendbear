@@ -60,10 +60,33 @@ public sealed class BudgetConfiguration : IEntityTypeConfiguration<Budget>
         builder.Property(b => b.WarningTriggered)
             .IsRequired();
 
+        builder.Property(b => b.SeriesId)
+            .IsRequired();
+
+        builder.Property(b => b.AnchorDate)
+            .IsRequired()
+            .HasColumnType("timestamptz");
+
+        builder.Property(b => b.IsLatestPeriod)
+            .IsRequired();
+
+        builder.Property(b => b.SpentCalculatedAt)
+            .HasColumnType("timestamptz");
+
+        // PostgreSQL's row version (xmin). Saving fails if someone else changed the row first,
+        // so two servers can't renew the same budget or overwrite each other's totals.
+        builder.Property<uint>("RowVersion")
+            .IsRowVersion();
+
         // Indexes for query performance
         builder.HasIndex(b => b.UserId);
         builder.HasIndex(b => new { b.UserId, b.StartDate, b.EndDate });
         builder.HasIndex(b => new { b.UserId, b.CategoryId });
+
+        builder.HasIndex(b => new { b.SeriesId, b.StartDate });
+        builder.HasIndex(b => b.EndDate)
+            .HasFilter("\"IsLatestPeriod\"")
+            .HasDatabaseName("IX_Budgets_DueForRenewal");
 
         // Ignore domain events and computed properties
         builder.Ignore(b => b.DomainEvents);

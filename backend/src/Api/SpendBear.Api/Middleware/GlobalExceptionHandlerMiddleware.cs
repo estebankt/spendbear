@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using SpendBear.SharedKernel;
 
@@ -76,6 +77,20 @@ public class GlobalExceptionHandlerMiddleware
                     Title = "Domain Rule Violation",
                     Status = (int)HttpStatusCode.BadRequest,
                     Detail = domainEx.Message,
+                    Instance = context.Request.Path,
+                    Extensions = { ["traceId"] = traceId }
+                }
+            ),
+
+            // Someone else changed the same data first
+            DbUpdateConcurrencyException => (
+                StatusCode: (int)HttpStatusCode.Conflict,
+                ProblemDetails: new ProblemDetails
+                {
+                    Type = "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+                    Title = "Changed Meanwhile",
+                    Status = (int)HttpStatusCode.Conflict,
+                    Detail = "This was changed while you were saving. Please try again.",
                     Instance = context.Request.Path,
                     Extensions = { ["traceId"] = traceId }
                 }

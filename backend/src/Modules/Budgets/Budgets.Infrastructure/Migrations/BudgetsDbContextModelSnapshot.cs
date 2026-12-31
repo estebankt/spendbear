@@ -31,6 +31,9 @@ namespace Budgets.Infrastructure.Migrations
                     b.Property<decimal>("Amount")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<DateTime>("AnchorDate")
+                        .HasColumnType("timestamptz");
+
                     b.Property<Guid?>("CategoryId")
                         .HasColumnType("uuid");
 
@@ -48,6 +51,9 @@ namespace Budgets.Infrastructure.Migrations
                     b.Property<bool>("IsExceeded")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsLatestPeriod")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -55,6 +61,18 @@ namespace Budgets.Infrastructure.Migrations
 
                     b.Property<int>("Period")
                         .HasColumnType("integer");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid>("SeriesId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("SpentCalculatedAt")
+                        .HasColumnType("timestamptz");
 
                     b.Property<DateTime>("StartDate")
                         .HasColumnType("timestamptz");
@@ -70,7 +88,13 @@ namespace Budgets.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("EndDate")
+                        .HasDatabaseName("IX_Budgets_DueForRenewal")
+                        .HasFilter("\"IsLatestPeriod\"");
+
                     b.HasIndex("UserId");
+
+                    b.HasIndex("SeriesId", "StartDate");
 
                     b.HasIndex("UserId", "CategoryId");
 

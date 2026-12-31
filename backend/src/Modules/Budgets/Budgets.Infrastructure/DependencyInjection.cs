@@ -2,6 +2,7 @@ using Budgets.Application.Abstractions;
 using Budgets.Domain.Repositories;
 using Budgets.Infrastructure.Persistence;
 using Budgets.Infrastructure.Persistence.Repositories;
+using Budgets.Infrastructure.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SpendBear.Infrastructure.Core.Extensions;
@@ -19,6 +20,8 @@ public static class DependencyInjection
 
         services.AddScoped<IBudgetRepository, BudgetRepository>();
         services.AddScoped<IBudgetsUnitOfWork, UnitOfWork>();
+
+        services.AddHostedService<BudgetMaintenanceService>();
 
         return services;
     }

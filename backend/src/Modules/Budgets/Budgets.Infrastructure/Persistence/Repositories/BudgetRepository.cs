@@ -57,6 +57,33 @@ public sealed class BudgetRepository : IBudgetRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<List<Budget>> GetLaterPeriodsAsync(Budget budget, CancellationToken cancellationToken = default)
+    {
+        return await _context.Budgets
+            .Where(b => b.SeriesId == budget.SeriesId && b.Id != budget.Id && b.StartDate > budget.StartDate)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<Guid>> GetIdsNeverCalculatedAsync(int limit, CancellationToken cancellationToken = default)
+    {
+        return await _context.Budgets
+            .Where(b => b.SpentCalculatedAt == null)
+            .OrderBy(b => b.EndDate)
+            .Select(b => b.Id)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<Guid>> GetIdsDueForRenewalAsync(DateTime cutoff, int limit, CancellationToken cancellationToken = default)
+    {
+        return await _context.Budgets
+            .Where(b => b.IsLatestPeriod && b.EndDate < cutoff)
+            .OrderBy(b => b.EndDate)
+            .Select(b => b.Id)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task AddAsync(Budget budget, CancellationToken cancellationToken = default)
     {
         await _context.Budgets.AddAsync(budget, cancellationToken);

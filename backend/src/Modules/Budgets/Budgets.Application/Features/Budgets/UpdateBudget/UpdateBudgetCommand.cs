@@ -7,7 +7,7 @@ public sealed record UpdateBudgetCommand(
     string Name,
     decimal Amount,
     BudgetPeriod Period,
-    DateTime StartDate,
+    DateTime? StartDate, // Null = keep the current one
     Guid? CategoryId,
     decimal WarningThreshold
 );

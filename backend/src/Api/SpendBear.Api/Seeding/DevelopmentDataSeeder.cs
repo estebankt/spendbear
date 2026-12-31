@@ -343,7 +343,7 @@ public static class DevelopmentDataSeeder
         // Current month budget period
         var now = DateTime.UtcNow;
         var startDate = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
-        var endDate = startDate.AddMonths(1).AddTicks(-1);
+        var endDate = startDate.AddMonths(1).AddMicroseconds(-1);
 
         // Get current month expenses
         var currentMonthExpenses = transactions
@@ -386,9 +386,11 @@ public static class DevelopmentDataSeeder
                 """
                 INSERT INTO budgets."Budgets"
                     ("Id", "Name", "Amount", "Currency", "Period", "StartDate", "EndDate",
-                     "UserId", "CategoryId", "CurrentSpent", "WarningThreshold", "IsExceeded", "WarningTriggered")
+                     "UserId", "CategoryId", "CurrentSpent", "WarningThreshold", "IsExceeded", "WarningTriggered",
+                     "SeriesId", "AnchorDate", "IsLatestPeriod", "SpentCalculatedAt")
                 VALUES (@id, @name, @amount, @currency, @period, @start, @end,
-                        @userId, @catId, @spent, @threshold, @exceeded, @warning)
+                        @userId, @catId, @spent, @threshold, @exceeded, @warning,
+                        @id, @start, TRUE, now())
                 """, conn, tx);
 
             cmd.Parameters.AddWithValue("id", Guid.NewGuid());

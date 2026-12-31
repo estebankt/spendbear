@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Budgets.Application.Abstractions;
 
@@ -16,6 +17,24 @@ public sealed class UnitOfWork : IBudgetsUnitOfWork
     public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         return await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<T> RetryOnConflictAsync<T>(Func<Task<T>> operation)
+    {
+        const int maxAttempts = 5;
+
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await operation();
+            }
+            catch (DbUpdateConcurrencyException) when (attempt < maxAttempts)
+            {
+                // Forget the outdated copies, so the next attempt loads them again
+                _context.ChangeTracker.Clear();
+            }
+        }
     }
 
     public async Task BeginTransactionAsync(CancellationToken cancellationToken = default)

@@ -1,26 +1,29 @@
+using System.Net;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Notifications.Application.Services;
 using SendGrid;
 using SendGrid.Helpers.Mail;
+using SpendBear.SharedKernel;
 
 namespace Notifications.Infrastructure.Services;
 
 internal sealed class SendGridEmailService : IEmailService
 {
     private readonly ISendGridClient _sendGridClient;
-    private readonly IConfiguration _configuration;
+    private readonly IUserContactService _userContacts;
     private readonly ILogger<SendGridEmailService> _logger;
     private readonly string _fromEmail;
     private readonly string _fromName;
 
     public SendGridEmailService(
         ISendGridClient sendGridClient,
+        IUserContactService userContacts,
         IConfiguration configuration,
         ILogger<SendGridEmailService> logger)
     {
         _sendGridClient = sendGridClient;
-        _configuration = configuration;
+        _userContacts = userContacts;
         _logger = logger;
         _fromEmail = configuration["SendGrid:FromEmail"] ?? "notifications@spendbear.com";
         _fromName = configuration["SendGrid:FromName"] ?? "SpendBear";
@@ -58,7 +61,7 @@ internal sealed class SendGridEmailService : IEmailService
         </div>
         <div class='content'>
             <div class='warning'>
-                <h2>{budgetName}</h2>
+                <h2>{WebUtility.HtmlEncode(budgetName)}</h2>
                 <p>You've reached <strong>{percentageUsed:F1}%</strong> of your budget limit.</p>
             </div>
 
@@ -91,7 +94,7 @@ internal sealed class SendGridEmailService : IEmailService
 </html>";
 
         await SendEmailAsync(
-            GetUserEmail(userId),
+            await GetUserEmailAsync(userId, cancellationToken),
             subject,
             htmlContent,
             cancellationToken);
@@ -128,7 +131,7 @@ internal sealed class SendGridEmailService : IEmailService
         </div>
         <div class='content'>
             <div class='alert'>
-                <h2>{budgetName}</h2>
+                <h2>{WebUtility.HtmlEncode(budgetName)}</h2>
                 <p>You have exceeded your budget limit!</p>
             </div>
 
@@ -167,7 +170,7 @@ internal sealed class SendGridEmailService : IEmailService
 </html>";
 
         await SendEmailAsync(
-            GetUserEmail(userId),
+            await GetUserEmailAsync(userId, cancellationToken),
             subject,
             htmlContent,
             cancellationToken);
@@ -189,27 +192,26 @@ internal sealed class SendGridEmailService : IEmailService
 
             if (response.IsSuccessStatusCode)
             {
-                _logger.LogInformation("Email sent successfully to {Email}", toEmail);
+                _logger.LogInformation("Email sent successfully");
             }
             else
             {
                 var body = await response.Body.ReadAsStringAsync(cancellationToken);
-                _logger.LogError("Failed to send email to {Email}. Status: {StatusCode}, Body: {Body}",
-                    toEmail, response.StatusCode, body);
+                _logger.LogError("Failed to send email. Status: {StatusCode}, Body: {Body}",
+                    response.StatusCode, body);
                 throw new Exception($"Failed to send email: {response.StatusCode}");
             }
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error sending email to {Email}", toEmail);
+            _logger.LogError(ex, "Error sending email");
             throw;
         }
     }
 
-    private string GetUserEmail(Guid userId)
+    private async Task<string> GetUserEmailAsync(Guid userId, CancellationToken cancellationToken)
     {
-        // TODO: In production, fetch user email from Identity module/database
-        // For now, return a placeholder
-        return $"user-{userId}@example.com";
+        return await _userContacts.GetEmailAsync(userId, cancellationToken)
+            ?? throw new InvalidOperationException($"No email address found for user {userId}");
     }
 }

@@ -62,7 +62,9 @@ public class CategoryRepository : ICategoryRepository
     public async Task<List<Category>> GetAllAvailableCategoriesForUserAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         return await _context.Set<Category>()
-            .Where(c => c.IsSystemCategory || c.UserId == userId)
+            // A built-in category that came later than the customer's own of that name stays hidden
+            .Where(c => c.UserId == userId || (c.IsSystemCategory && !_context.Set<Category>().Any(
+                own => own.UserId == userId && own.Name.ToLower() == c.Name.ToLower())))
             .OrderBy(c => c.IsSystemCategory ? 0 : 1)
             .ThenBy(c => c.Name)
             .ToListAsync(cancellationToken);

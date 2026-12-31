@@ -1,6 +1,7 @@
 using SpendBear.SharedKernel.Extensions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Notifications.Application.Features.Commands.MarkAllNotificationsAsRead;
 using Notifications.Application.Features.Commands.MarkNotificationAsRead;
 using Notifications.Application.Features.Queries.GetNotifications;
 using Notifications.Domain.Entities;
@@ -20,15 +21,18 @@ public sealed class NotificationsController : ControllerBase
 {
     private readonly GetNotificationsHandler _getNotificationsHandler;
     private readonly MarkNotificationAsReadHandler _markAsReadHandler;
+    private readonly MarkAllNotificationsAsReadHandler _markAllAsReadHandler;
     private readonly IAlertPreferencesRepository _preferences;
 
     public NotificationsController(
         GetNotificationsHandler getNotificationsHandler,
         MarkNotificationAsReadHandler markAsReadHandler,
+        MarkAllNotificationsAsReadHandler markAllAsReadHandler,
         IAlertPreferencesRepository preferences)
     {
         _getNotificationsHandler = getNotificationsHandler;
         _markAsReadHandler = markAsReadHandler;
+        _markAllAsReadHandler = markAllAsReadHandler;
         _preferences = preferences;
     }
 
@@ -110,6 +114,23 @@ public sealed class NotificationsController : ControllerBase
 
         return NoContent();
     }
+
+    /// <summary>
+    /// Mark all of the customer's notifications as read
+    /// </summary>
+    /// <response code="204">None are unread any more</response>
+    /// <response code="401">Missing or invalid authentication token</response>
+    [HttpPut("read")]
+    public async Task<IActionResult> MarkAllAsRead(CancellationToken cancellationToken)
+    {
+        var userId = User.GetUserId();
+        if (userId == null)
+            return Unauthorized();
+
+        await _markAllAsReadHandler.Handle(userId.Value, cancellationToken);
+        return NoContent();
+    }
+
     /// <summary>
     /// Which budget alerts the customer wants
     /// </summary>

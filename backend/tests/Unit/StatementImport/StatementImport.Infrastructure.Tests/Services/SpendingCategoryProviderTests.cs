@@ -193,6 +193,23 @@ public class SpendingCategoryProviderTests
         result.Should().BeNull();
     }
 
+    // --- Salary ---
+
+    [Fact]
+    public async Task BuiltInSalary_IsNeverChosen_ButTheCustomersOwnIs()
+    {
+        _systemCategories.Add(CreateSystemCategory("Salary", "Paychecks"));
+
+        (await _provider.GetAvailableCategoriesForUserAsync(_userId)).Should().NotContain(c => c.Name == "Salary");
+        (await _provider.GetCategoryIdByNameAsync("Salary", _userId)).Should().BeNull();
+        (await _provider.GetCategoryIdByNameAsync("Salary Advance", _userId)).Should().BeNull();
+
+        var own = Category.Create("Salary", null, _userId).Value;
+        _systemCategories[^1] = own;
+
+        (await _provider.GetCategoryIdByNameAsync("Salary", _userId)).Should().Be(own.Id);
+    }
+
     // --- No match ---
 
     [Fact]

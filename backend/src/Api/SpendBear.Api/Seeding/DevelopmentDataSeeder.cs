@@ -180,9 +180,9 @@ public static class DevelopmentDataSeeder
             // --- INCOME (Type=2) ---
             // Salary: 15th and last day
             transactions.Add(MakeTx(rng, 260000, "USD",
-                monthStart.AddDays(14), "Paycheck - Direct Deposit", categories["Miscellaneous"], "Miscellaneous", 2));
+                monthStart.AddDays(14), "Paycheck - Direct Deposit", categories["Salary"], "Salary", 2));
             transactions.Add(MakeTx(rng, 260000, "USD",
-                lastDay, "Paycheck - Direct Deposit", categories["Miscellaneous"], "Miscellaneous", 2));
+                lastDay, "Paycheck - Direct Deposit", categories["Salary"], "Salary", 2));
 
             // Occasional side hustle income (some months)
             if (categories.ContainsKey("Side Hustle Income") && rng.Next(3) == 0)

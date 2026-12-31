@@ -233,7 +233,7 @@ POST /api/budgets
 - ✅ Notification bell in header with unread count
 - ✅ Fetch via `GET /api/notifications?unreadOnly=true`. *The list also has the ones already read*
 - ✅ Types: BudgetWarning, BudgetExceeded
-- ✅ Click to mark read via `PUT /api/notifications/{id}/read`
+- ✅ Click to mark read via `PUT /api/notifications/{id}/read`, or all at once
 - ❌ Link to related budget from notification
 ---
 

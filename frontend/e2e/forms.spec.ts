@@ -78,6 +78,9 @@ test('a budget follows the spending, and alerts when it is exceeded', async ({ p
     await page.getByRole('button', { name: /unread/ }).click({ timeout: 2000 });
   }).toPass();
   await expect(page.getByText(/Budget Exceeded/i).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Mark all as read' }).click();
+  await expect(page.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /as read$/ })).toHaveCount(0);
 });
 
 test('budget totals keep periods apart and count nothing twice', async ({ page, customer }) => {

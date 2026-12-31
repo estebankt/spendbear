@@ -5,7 +5,7 @@ import * as m from 'motion/react-m';
 import { useCallback, useRef, useState } from 'react';
 import { useDismiss } from '@/lib/hooks/use-dismiss';
 import { useCurrentUser } from '@/lib/hooks/use-identity';
-import { useMarkNotificationRead, useNotifications, useUnreadCount } from '@/lib/hooks/use-notifications';
+import { useMarkAllNotificationsRead, useMarkNotificationRead, useNotifications, useUnreadCount } from '@/lib/hooks/use-notifications';
 import { cn, formatDate } from '@/lib/utils';
 import Icon from '@/components/ui/Icon';
 import { SkeletonRows } from '@/components/ui/Skeleton';
@@ -22,6 +22,7 @@ export default function NotificationDropdown() {
   const query = useNotifications({ pageSize: 10, pageNumber: 1 }, hasAccount && isOpen);
   const { data: notificationsData, isLoading } = query;
   const markReadMutation = useMarkNotificationRead();
+  const markAllRead = useMarkAllNotificationsRead();
   
   const notifications = notificationsData?.items || [];
 
@@ -58,7 +59,19 @@ export default function NotificationDropdown() {
           >
             <div className="flex items-baseline justify-between border-b px-card py-3">
               <h2 className="text-sm font-semibold text-ink">Notifications</h2>
-              {unreadCount > 0 && <span className="text-xs text-muted">{unreadCount} unread</span>}
+              {unreadCount > 0 && (
+                <span className="flex gap-3 text-xs text-muted">
+                  {unreadCount} unread
+                  <button
+                    type="button"
+                    onClick={() => markAllRead.mutate()}
+                    disabled={markAllRead.isPending}
+                    className="font-medium text-accent hover:underline disabled:opacity-50"
+                  >
+                    Mark all as read
+                  </button>
+                </span>
+              )}
             </div>
 
             <div className="max-h-96 overflow-y-auto">

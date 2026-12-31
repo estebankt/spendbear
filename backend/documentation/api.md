@@ -107,7 +107,7 @@ The totals cover every page of the filter. `otherCurrencies` counts the transact
 { "id": "…", "name": "Climbing", "description": null, "isSystemCategory": false, "icon": "fitness_center", "color": "olive" }
 ```
 
-- At most 50 of the customer's own. Names are unique without regard to capitals, also against the built-in ones.
+- At most 50 of the customer's own. Names are unique without regard to capitals, also against the built-in ones. A built-in category added later stays hidden from customers who already have one of that name.
 - `color`: `clay`, `steel`, `olive`, `mauve`, `teal`, `green` or `gray`. `icon`: the name of an icon that the app has.
 
 ## Budgets
@@ -167,6 +167,7 @@ The answer adds `id`, `seriesId` (shared by every period of a budget), `hasEnded
 |---|---|---|
 | `GET /api/notifications` | One page, with the same paging fields as transactions. Filters: `status`, `type`, `unreadOnly` | 200 |
 | `PUT /api/notifications/{id}/read` | Marks it as read | 204 |
+| `PUT /api/notifications/read` | Marks all as read | 204 |
 | `GET /api/notifications/preferences` | Which alerts the customer wants. Everything is on at first | 200 |
 | `PUT /api/notifications/preferences` | Body: `nearLimit`, `overLimit`, `defaultWarningPercent` (1 to 100) | 200 |
 

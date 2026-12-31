@@ -69,7 +69,7 @@ public class AnalyticsModuleApiTests : ApiTestBase
     public async Task GetMonthlySummary_WithIncomeAndExpense_CalculatesNetBalance()
     {
         // Arrange - Create categories
-        var incomeCategoryRequest = new { name = "Salary", description = "Income" };
+        var incomeCategoryRequest = new { name = "Wages", description = "Income" };
         var incomeCategoryResponse = await Client.PostAsJsonAsync("/api/spending/categories", incomeCategoryRequest);
         var incomeCategory = await incomeCategoryResponse.Content.ReadFromJsonAsync<CategoryResponse>();
 

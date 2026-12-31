@@ -151,6 +151,9 @@ export const notificationApi = {
   markRead: async (id: string): Promise<void> => {
     await apiClient.put(`/notifications/${id}/read`);
   },
+  markAllRead: async (): Promise<void> => {
+    await apiClient.put('/notifications/read');
+  },
 };
 
 export const statementImportApi = {

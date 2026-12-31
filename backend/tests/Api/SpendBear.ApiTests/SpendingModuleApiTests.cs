@@ -81,6 +81,35 @@ public class SpendingModuleApiTests : ApiTestBase
     }
 
     [Fact]
+    public async Task BuiltInCategory_StaysHidden_WhileTheCustomerHasTheirOwnOfThatName()
+    {
+        async Task<List<CategoryResponse>> SalariesAsync() =>
+            (await Client.GetFromJsonAsync<List<CategoryResponse>>("/api/spending/categories"))!
+                .Where(c => c.Name.Equals("salary", StringComparison.OrdinalIgnoreCase)).ToList();
+
+        var builtIn = (await SalariesAsync()).Should().ContainSingle().Subject;
+        builtIn.IsSystemCategory.Should().BeTrue();
+
+        // Now the API refuses this name, so this stands for a category from before it was built in
+        var created = await Client.PostAsJsonAsync("/api/spending/categories", new { name = "Paycheck" });
+        var own = (await created.Content.ReadFromJsonAsync<CategoryResponse>())!;
+        await using (var connection = new Npgsql.NpgsqlConnection(ConnectionString))
+        {
+            await connection.OpenAsync();
+            await using var rename = new Npgsql.NpgsqlCommand("""UPDATE spending.categories SET "Name" = 'salary' WHERE "Id" = @id""", connection);
+            rename.Parameters.AddWithValue("id", own.Id);
+            await rename.ExecuteNonQueryAsync();
+        }
+
+        (await SalariesAsync()).Should().ContainSingle().Which.Id.Should().Be(own.Id);
+
+        var url = $"/api/spending/categories/{own.Id}";
+        (await Client.PutAsJsonAsync(url, new { name = "Salary", icon = "work", color = "teal" })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Client.PutAsJsonAsync(url, new { name = "Wages" })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await SalariesAsync()).Should().ContainSingle().Which.Id.Should().Be(builtIn.Id);
+    }
+
+    [Fact]
     public async Task GetCategories_AfterCreatingCategory_ReturnsCategories()
     {
         // Arrange - Create a category first

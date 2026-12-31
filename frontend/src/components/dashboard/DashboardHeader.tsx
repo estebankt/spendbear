@@ -4,7 +4,6 @@ import { getFirstName } from '@/lib/utils';
 import Button from '@/components/ui/Button';
 import Icon from '@/components/ui/Icon';
 import PageHeader from '@/components/ui/PageHeader';
-import NotificationDropdown from './NotificationDropdown';
 
 interface DashboardHeaderProps {
   user: {
@@ -21,7 +20,6 @@ export default function DashboardHeader({ user }: DashboardHeaderProps) {
         <Icon name="add" />
         Add transaction
       </Button>
-      <NotificationDropdown />
     </PageHeader>
   );
 }

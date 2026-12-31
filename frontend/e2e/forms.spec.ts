@@ -23,8 +23,11 @@ test('a transaction can be added, edited and deleted', async ({ page, customer }
   await expect(dialog.getByLabel('Description')).toHaveValue('');
   await dialog.getByRole('button', { name: 'Cancel' }).click();
 
-  page.on('dialog', (question) => question.accept());
   await page.getByRole('button', { name: 'Delete Dinner' }).click();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('cell', { name: 'Dinner', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Delete Dinner' }).click();
+  await dialog.getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByText('No transactions found')).toBeVisible();
 });
 
@@ -53,8 +56,34 @@ test('a budget follows the spending, and alerts when it is exceeded', async ({ p
     await expect(page.getByText('Over by $5.00')).toBeVisible({ timeout: 2000 });
   }).toPass();
   await expect(async () => {
-    await page.goto('/dashboard');
+    await page.goto('/dashboard/settings');
     await page.getByRole('button', { name: /unread/ }).click({ timeout: 2000 });
   }).toPass();
   await expect(page.getByText(/Budget Exceeded/i).first()).toBeVisible();
+});
+
+test('budget totals keep periods apart and count nothing twice', async ({ page, customer }) => {
+  void customer;
+  await page.evaluate(async () => {
+    const [category] = await (await fetch('/api/backend/categories')).json();
+    const startDate = `${new Date().toISOString().slice(0, 8)}01T00:00:00Z`;
+    for (const [name, amount, period, categoryId] of [
+      ['Everything', 2000, 'Monthly', null],
+      ['One category', 300, 'Monthly', category.id],
+      ['Whole year', 9000, 'Yearly', category.id],
+    ]) {
+      const response = await fetch('/api/backend/budgets', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name, amount, period, categoryId, startDate, currency: 'USD', warningThreshold: 80 }),
+      });
+      if (!response.ok) throw new Error(`Adding failed with ${response.status}`);
+    }
+  });
+
+  await page.goto('/dashboard/budgets');
+  await expect(page.getByText('of $2,000.00', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('of $9,000.00', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('$11,300.00')).toHaveCount(0);
+  await expect(page.getByText('One category', { exact: true })).toBeVisible();
 });

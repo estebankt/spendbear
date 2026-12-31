@@ -3,7 +3,6 @@
 import { useState, useMemo } from 'react';
 import { useBudgets } from '@/lib/hooks/use-budgets';
 import { useCategories } from '@/lib/hooks/use-categories';
-import { useMonthlyAnalytics } from '@/lib/hooks/use-analytics';
 import { mapBudget } from '@/lib/api/mappers';
 import { budgetDateForMonth } from '@/lib/dates';
 import Button from '@/components/ui/Button';
@@ -14,7 +13,6 @@ import PageHeader from '@/components/ui/PageHeader';
 import { SkeletonRows } from '@/components/ui/Skeleton';
 import LoadError from '@/components/ui/LoadError';
 import BudgetSummaryCards from '@/components/dashboard/budgets/BudgetSummaryCards';
-import SpendingTrendChart from '@/components/dashboard/budgets/SpendingTrendChart';
 import CategoryBudgetList from '@/components/dashboard/budgets/CategoryBudgetList';
 import BudgetFormDialog from '@/components/dashboard/budgets/BudgetFormDialog';
 import type { ApiBudget } from '@/lib/api/types';
@@ -40,15 +38,10 @@ export default function BudgetsPage() {
   const { data: budgetsData, isLoading } = query;
   const categoriesQuery = useCategories();
   const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data]);
-  const { data: analyticsData } = useMonthlyAnalytics(year, month);
 
   const mappedBudgets = useMemo(() => {
     return (budgetsData ?? []).map((b) => mapBudget(b, categories));
   }, [budgetsData, categories]);
-
-  const totalBudgeted = mappedBudgets.reduce((sum, b) => sum + b.budgeted, 0);
-  const totalSpent = mappedBudgets.reduce((sum, b) => sum + b.spent, 0);
-  const leftToSpend = totalBudgeted - totalSpent;
 
   const isCurrentMonth = year === now.getFullYear() && month === now.getMonth() + 1;
   const daysInMonth = new Date(year, month, 0).getDate();
@@ -65,11 +58,6 @@ export default function BudgetsPage() {
     if (month === 12) { setMonth(1); setYear(year + 1); }
     else setMonth(month + 1);
   };
-
-  // Spending trend from analytics (if available), otherwise show empty
-  const spendingTrend = analyticsData
-    ? [] // No direct spending trend from backend
-    : [];
 
   return (
     <div className="mx-auto max-w-7xl">
@@ -104,16 +92,10 @@ export default function BudgetsPage() {
         <>
           {/* Summary Cards */}
           <BudgetSummaryCards
-            leftToSpend={leftToSpend}
-            totalBudgeted={totalBudgeted}
+            budgets={mappedBudgets}
             daysRemaining={daysRemaining}
             totalDaysInMonth={daysInMonth}
           />
-
-          {/* Spending Trend Chart - only show if we have data */}
-          {spendingTrend.length > 0 && (
-            <SpendingTrendChart data={spendingTrend} />
-          )}
 
           {/* Category Budget List */}
           <CategoryBudgetList

@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { useNotifications, useMarkNotificationRead } from '@/lib/hooks/use-notifications';
+import { useCurrentUser } from '@/lib/hooks/use-identity';
+import { useMarkNotificationRead, useNotifications, useUnreadCount } from '@/lib/hooks/use-notifications';
 import { cn, formatDate } from '@/lib/utils';
 import Icon from '@/components/ui/Icon';
 import { SkeletonRows } from '@/components/ui/Skeleton';
@@ -12,16 +13,14 @@ export default function NotificationDropdown() {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   
-  const query = useNotifications({ 
-    pageSize: 5,
-    pageNumber: 1 
-  });
-  
+  // A new customer has no account for a moment, and the API refuses until then
+  const hasAccount = !!useCurrentUser().data;
+  const { data: unreadCount = 0 } = useUnreadCount(hasAccount);
+  const query = useNotifications({ pageSize: 10, pageNumber: 1 }, hasAccount && isOpen);
   const { data: notificationsData, isLoading } = query;
   const markReadMutation = useMarkNotificationRead();
   
   const notifications = notificationsData?.items || [];
-  const unreadCount = notifications.filter(n => n.status !== 'Read').length;
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -44,14 +43,14 @@ export default function NotificationDropdown() {
   };
 
   return (
-    // On phones the panel spans the page header instead of hanging off the button
-    <div className="sm:relative" ref={dropdownRef}>
+    // On phones the panel spans the top bar instead of hanging off the button
+    <div className="md:relative" ref={dropdownRef}>
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         aria-expanded={isOpen}
         aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
-        className="relative flex h-9 w-9 items-center justify-center rounded-control border border-control text-ink transition-colors hover:bg-sunken"
+        className="relative flex h-9 w-9 items-center justify-center rounded-control text-muted transition-colors hover:bg-sunken hover:text-ink"
       >
         <Icon name="notifications" />
         {unreadCount > 0 && (
@@ -60,7 +59,7 @@ export default function NotificationDropdown() {
       </button>
 
       {isOpen && (
-        <div className="absolute inset-x-0 top-full z-40 mt-1 overflow-hidden sm:left-auto sm:w-80 rounded-card border border-control bg-surface">
+        <div className="absolute inset-x-2 top-full z-40 mt-1 overflow-hidden md:inset-x-auto md:left-0 md:w-80 rounded-card border border-control bg-surface">
           <div className="flex items-baseline justify-between border-b px-card py-3">
             <h2 className="text-sm font-semibold text-ink">Notifications</h2>
             {unreadCount > 0 && <span className="text-xs text-muted">{unreadCount} unread</span>}

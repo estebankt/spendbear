@@ -66,7 +66,7 @@ const FEATURES = [
     index: '2.2',
     title: 'Set a limit',
     description: 'Give a category a budget, or set one for everything. You choose how close is too close.',
-    facts: ['Weekly, monthly or custom periods', 'A warning at the percentage you pick', 'Another when you go over'],
+    facts: ['Daily, weekly, monthly or yearly', 'A warning at the percentage you pick', 'Another when you go over'],
     example: <BudgetExample />,
   },
   {

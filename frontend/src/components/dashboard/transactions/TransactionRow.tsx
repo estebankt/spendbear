@@ -1,9 +1,12 @@
 'use client';
 
+import { useState } from 'react';
 import { LedgerRow } from '@/components/ledger/LedgerTable';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import IconButton from '@/components/ui/IconButton';
 import { Transaction } from '@/lib/types';
 import { useDeleteTransaction } from '@/lib/hooks/use-transactions';
+import { formatCurrency } from '@/lib/utils';
 
 interface TransactionRowProps {
   transaction: Transaction;
@@ -13,11 +16,7 @@ interface TransactionRowProps {
 export default function TransactionRow({ transaction, onEdit }: TransactionRowProps) {
   const deleteMutation = useDeleteTransaction();
 
-  const handleDelete = () => {
-    if (confirm('Delete this transaction?')) {
-      deleteMutation.mutate(transaction.id);
-    }
-  };
+  const [isDeleting, setIsDeleting] = useState(false);
 
   return (
     <LedgerRow
@@ -29,9 +28,17 @@ export default function TransactionRow({ transaction, onEdit }: TransactionRowPr
           <IconButton
             icon="delete"
             label={`Delete ${transaction.merchant}`}
-            onClick={handleDelete}
-            disabled={deleteMutation.isPending}
+            onClick={() => setIsDeleting(true)}
           />
+          {isDeleting && (
+            <ConfirmDialog
+              title="Delete this transaction?"
+              description={`${transaction.merchant}, ${formatCurrency(transaction.amount)}. Totals and budgets are updated too.`}
+              busy={deleteMutation.isPending}
+              onConfirm={() => deleteMutation.mutate(transaction.id, { onSuccess: () => setIsDeleting(false) })}
+              onClose={() => setIsDeleting(false)}
+            />
+          )}
         </>
       }
     />

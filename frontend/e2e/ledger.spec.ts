@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import type { Page } from '@playwright/test';
 import { test, expect, addTransactions } from './support/customer';
 
@@ -59,4 +60,30 @@ test('an unexpected answer is caught and reported', async ({ page, customer }) =
   await page.goto('/dashboard/transactions');
   await expect(page.getByText('SpendBear was just updated. Reload the page.')).toBeVisible();
   expect((await report).status()).toBe(204);
+});
+
+test('analytics follow the chosen dates, and a category opens its transactions', async ({ page, customer }) => {
+  void customer;
+  await addTransactions(page, ['Yesterday one', 'Yesterday two'], 20);
+  await page.goto('/dashboard/analytics?from=2020-01-01&to=2020-01-31');
+  await expect(page.getByText('No spending in this period')).toBeVisible();
+
+  await page.getByRole('button', { name: /^Dates/ }).click();
+  await page.getByRole('button', { name: 'Last 30 days' }).click();
+  await expect(page.getByText('$40.00', { exact: true }).first()).toBeVisible();
+  await expect(page).toHaveURL(/from=\d{4}-\d{2}-\d{2}&to=/);
+
+  await page.getByRole('button', { name: /100\.0%/ }).click();
+  await expect(page.getByText('2 transactions, page 1 of 1')).toBeVisible();
+
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'CSV' }).click();
+  const csv = fs.readFileSync(await (await download).path(), 'utf8');
+  expect(csv.trim().split('\r\n')).toHaveLength(3);
+
+  await page.getByRole('button', { name: /^Dates/ }).click();
+  await page.getByLabel('From').fill('2020-01-01');
+  await page.getByLabel('To', { exact: true }).fill('2020-01-31');
+  await page.getByRole('button', { name: 'Show these dates' }).click();
+  await expect(page.getByText('No transactions found')).toBeVisible();
 });

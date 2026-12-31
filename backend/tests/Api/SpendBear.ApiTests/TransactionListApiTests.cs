@@ -94,14 +94,65 @@ public class TransactionListApiTests : ApiTestBase
     public async Task VeryLongSearch_IsRefused()
         => (await _client.GetAsync($"{Url}?search={new string('x', 201)}")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
+    [Fact]
+    public async Task Summary_CoversExactlyTheChosenDays_AndThePeriodBefore()
+    {
+        await AddAsync("First day", 10, date: "2026-11-01T00:00:00Z");
+        await AddAsync("Last day, late", 5, date: "2026-11-10T23:59:59Z");
+        await AddAsync("Last day, too", 1, date: "2026-11-10T08:00:00Z");
+        await AddAsync("Pay", 100, "Income", date: "2026-11-05T00:00:00Z");
+        await AddAsync("Day after", 1000, date: "2026-11-11T00:00:00Z");
+        await AddAsync("Same days a month before", 7, date: "2026-10-10T12:00:00Z");
+        await AddAsync("Between the two", 2000, date: "2026-10-11T00:00:00Z");
+
+        var summary = await _client.GetFromJsonAsync<JsonElement>("/api/analytics/summary?from=2026-11-01&to=2026-11-10");
+
+        var current = summary.GetProperty("current");
+        current.GetProperty("totalExpense").GetDecimal().Should().Be(16);
+        current.GetProperty("totalIncome").GetDecimal().Should().Be(100);
+        current.GetProperty("spendingByCategory").GetProperty(_categoryId.ToString()).GetDecimal().Should().Be(16);
+        summary.GetProperty("previous").GetProperty("from").GetString().Should().Be("2026-10-01");
+        summary.GetProperty("previous").GetProperty("totalExpense").GetDecimal().Should().Be(7);
+        summary.GetProperty("dailySpending").EnumerateArray()
+            .Select(d => (d.GetProperty("date").GetString(), d.GetProperty("amount").GetDecimal()))
+            .Should().Equal(("2026-11-01", 10m), ("2026-11-10", 6m));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("from=2026-11-01")]
+    [InlineData("from=2026-11-02&to=2026-11-01")]
+    [InlineData("from=2010-01-01&to=2026-01-01")]
+    [InlineData("from=0001-01-01&to=0001-01-02")]
+    [InlineData("from=yesterday&to=today")]
+    public async Task Summary_RefusesAnImpossibleRange(string query)
+        => (await _client.GetAsync($"/api/analytics/summary?{query}")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+    [Fact]
+    public async Task Csv_HasTheFilteredTransactions_AndNoFormulas()
+    {
+        await AddAsync("Coffee, \"large\"", 4.5m);
+        await AddAsync("=1+1", 2, "Income");
+        await AddAsync("Too early", 9, date: "2026-12-04T00:00:00Z");
+
+        var response = await _client.GetAsync($"{Url}/export?startDate=2026-12-05&endDate=2026-12-05");
+
+        response.Content.Headers.ContentType!.MediaType.Should().Be("text/csv");
+        var lines = (await response.Content.ReadAsStringAsync()).Trim().Split("\r\n");
+        lines[0].Should().Be("Date,Description,Category,Type,Amount,Currency");
+        lines.Should().HaveCount(3);
+        lines.Should().Contain(l => l.StartsWith("2026-12-05,\"Coffee, \"\"large\"\"\",") && l.EndsWith(",Expense,-4.50,USD"));
+        lines.Should().Contain(l => l.StartsWith("2026-12-05,'=1+1,") && l.EndsWith(",Income,2.00,USD"));
+    }
+
     private static IEnumerable<string> Descriptions(JsonElement page)
         => page.GetProperty("items").EnumerateArray().Select(t => t.GetProperty("description").GetString()!);
 
     private Task<JsonElement> ListAsync(string query) => _client.GetFromJsonAsync<JsonElement>($"{Url}?{query}");
 
-    private async Task AddAsync(string description, decimal amount, string type = "Expense")
-        => (await PostAsync(description, amount, type)).StatusCode.Should().Be(HttpStatusCode.Created);
+    private async Task AddAsync(string description, decimal amount, string type = "Expense", string date = "2026-12-05T00:00:00Z")
+        => (await PostAsync(description, amount, type, date: date)).StatusCode.Should().Be(HttpStatusCode.Created);
 
-    private Task<HttpResponseMessage> PostAsync(string description, decimal amount, string type = "Expense", string currency = "USD")
-        => _client.PostAsJsonAsync(Url, new { amount, currency, date = "2026-12-05T00:00:00Z", description, categoryId = _categoryId, type });
+    private Task<HttpResponseMessage> PostAsync(string description, decimal amount, string type = "Expense", string currency = "USD", string date = "2026-12-05T00:00:00Z")
+        => _client.PostAsJsonAsync(Url, new { amount, currency, date, description, categoryId = _categoryId, type });
 }

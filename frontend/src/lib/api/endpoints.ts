@@ -4,6 +4,7 @@ import {
   categorySchema,
   monthlySummarySchema,
   notificationPageSchema,
+  rangeSummarySchema,
   statementUploadSchema,
   statementUploadSummarySchema,
   transactionPageSchema,
@@ -15,6 +16,7 @@ import type {
   ApiCategory,
   ApiMonthlySummary,
   ApiNotificationPage,
+  ApiRangeSummary,
   ApiStatementUpload,
   ApiStatementUploadSummary,
   ApiTransaction,
@@ -25,6 +27,7 @@ import type {
   TransactionListParams,
   UpdateParsedTransactionsInput,
 } from './types';
+import type { DateRange } from '@/lib/dates';
 import type {
   CreateTransactionInput,
   UpdateTransactionInput,
@@ -55,6 +58,11 @@ export const transactionApi = {
   list: async (params?: TransactionListParams): Promise<ApiTransactionPage> => {
     const { data } = await apiClient.get('/transactions', { params });
     return parseResponse(transactionPageSchema, data);
+  },
+  exportCsv: async (params: TransactionListParams): Promise<Blob> => {
+    const { data } = await apiClient.get('/transactions/export', { params, responseType: 'text', timeout: 60000 });
+    // The mark at the start tells Excel that the text is UTF-8
+    return new Blob(['\ufeff', data], { type: 'text/csv;charset=utf-8' });
   },
   create: async (input: CreateTransactionInput): Promise<ApiTransaction> => {
     const { data } = await apiClient.post('/transactions', input);
@@ -102,6 +110,10 @@ export const analyticsApi = {
       params: { year, month },
     });
     return parseResponse(monthlySummarySchema, data);
+  },
+  rangeSummary: async ({ from, to }: DateRange): Promise<ApiRangeSummary> => {
+    const { data } = await apiClient.get('/analytics/summary', { params: { from, to } });
+    return parseResponse(rangeSummarySchema, data);
   },
 };
 

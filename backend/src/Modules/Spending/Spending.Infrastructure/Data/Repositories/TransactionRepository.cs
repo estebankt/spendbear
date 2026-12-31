@@ -29,6 +29,9 @@ public class TransactionRepository : BaseRepository<Transaction>, ITransactionRe
             .ToListAsync(cancellationToken);
     }
 
+    public Task<List<Transaction>> GetAllAsync(TransactionFilter filter, CancellationToken cancellationToken = default)
+        => Matching(filter).OrderByDescending(t => t.Date).ThenBy(t => t.Id).ToListAsync(cancellationToken);
+
     public async Task<TransactionTotals> GetTotalsAsync(TransactionFilter filter, CancellationToken cancellationToken = default)
     {
         var groups = await Matching(filter)

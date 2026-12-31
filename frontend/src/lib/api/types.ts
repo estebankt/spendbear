@@ -6,6 +6,7 @@ export type {
   ApiMonthlySummary,
   ApiNotification,
   ApiNotificationPage,
+  ApiRangeSummary,
   ApiParsedTransaction,
   ApiStatementUpload,
   ApiStatementUploadSummary,

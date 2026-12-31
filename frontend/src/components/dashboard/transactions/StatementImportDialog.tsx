@@ -15,6 +15,7 @@ import Dialog from '@/components/ui/Dialog';
 import Icon from '@/components/ui/Icon';
 import { SkeletonRows } from '@/components/ui/Skeleton';
 import StateMessage from '@/components/ui/StateMessage';
+import { formatCalendarDate } from '@/lib/dates';
 import { cn, formatCurrency } from '@/lib/utils';
 import type { ApiParsedTransaction, ApiStatementUpload } from '@/lib/api/types';
 
@@ -229,7 +230,7 @@ export default function StatementImportDialog({
                       className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 px-card py-2 sm:grid-cols-[5.5rem_1fr_6rem_12rem]"
                     >
                       <span className="order-3 text-muted sm:order-none">
-                        {new Date(transaction.date).toLocaleDateString()}
+                        {formatCalendarDate(transaction.date)}
                       </span>
                       <span className="truncate font-medium text-ink">{transaction.description}</span>
                       <span className="text-right font-medium text-ink">

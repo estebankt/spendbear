@@ -79,7 +79,7 @@ export const sampleMonths = SAMPLE.map(({ name, month, rows }) => {
     amount,
     currency: 'USD',
     // No time zone, so server and browser print the same day
-    date: `2026-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}T12:00:00`,
+    date: `2026-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}T12:00:00Z`,
     description,
     categoryId: category,
     type: category === INCOME ? 'Income' : 'Expense',

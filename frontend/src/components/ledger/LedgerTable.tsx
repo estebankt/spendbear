@@ -1,4 +1,5 @@
 import { Transaction, TransactionType } from '@/lib/types';
+import { formatCalendarDate } from '@/lib/dates';
 import { cn, formatSigned } from '@/lib/utils';
 import Icon from '@/components/ui/Icon';
 
@@ -39,9 +40,9 @@ interface LedgerRowProps {
 export function LedgerRow({ transaction, showTime = false, actions }: LedgerRowProps) {
   const isIncome = transaction.type === TransactionType.Income;
   const day = { month: 'short', day: '2-digit' } as const;
-  const date = new Date(transaction.date).toLocaleDateString('en-US', day);
+  const date = formatCalendarDate(transaction.date, day);
   const dateTime = showTime
-    ? new Date(transaction.date).toLocaleDateString('en-US', { ...day, hour: '2-digit', minute: '2-digit' })
+    ? formatCalendarDate(transaction.date, { ...day, hour: '2-digit', minute: '2-digit' })
     : date;
 
   return (

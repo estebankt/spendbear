@@ -1,5 +1,7 @@
 using System.Text;
+using Microsoft.Extensions.Logging;
 using SpendBear.SharedKernel;
+using StatementImport.Application;
 using StatementImport.Application.Abstractions;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Content;
@@ -8,6 +10,13 @@ namespace StatementImport.Infrastructure.Services;
 
 public class PdfTextExtractor : IPdfTextExtractor
 {
+    private readonly ILogger<PdfTextExtractor> _logger;
+
+    public PdfTextExtractor(ILogger<PdfTextExtractor> logger)
+    {
+        _logger = logger;
+    }
+
     public Task<Result<string>> ExtractTextAsync(Stream pdfStream, CancellationToken cancellationToken = default)
     {
         try
@@ -23,15 +32,17 @@ public class PdfTextExtractor : IPdfTextExtractor
             var text = sb.ToString();
 
             if (string.IsNullOrWhiteSpace(text))
-                return Task.FromResult(Result.Failure<string>(
-                    new Error("PdfExtraction.EmptyContent", "No text could be extracted from the PDF.")));
+            {
+                _logger.LogWarning("Statement PDF with {PageCount} pages has no text", document.NumberOfPages);
+                return Task.FromResult(Result.Failure<string>(StatementImportErrors.PdfHasNoText));
+            }
 
             return Task.FromResult(Result.Success(text));
         }
         catch (Exception ex)
         {
-            return Task.FromResult(Result.Failure<string>(
-                new Error("PdfExtraction.Error", $"Failed to extract text from PDF: {ex.Message}")));
+            _logger.LogError(ex, "Failed to read a statement PDF");
+            return Task.FromResult(Result.Failure<string>(StatementImportErrors.PdfExtractionFailed));
         }
     }
 }

@@ -65,7 +65,7 @@ public class ConfirmImportHandlerTests
 
     private StatementUpload CreateUploadInPendingReview()
     {
-        var upload = StatementUpload.Create(_userId, "statement.pdf", "/path/to/file.pdf").Value;
+        var upload = StatementUpload.Create(_userId, "statement.pdf").Value;
         upload.MarkAsParsing();
         var transactions = new List<ParsedTransaction>
         {

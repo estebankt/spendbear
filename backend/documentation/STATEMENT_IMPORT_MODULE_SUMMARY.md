@@ -37,7 +37,7 @@
 - ✅ Queries: GetPendingImport, GetUserImports
 - ✅ 6 Handlers (vertical slice architecture)
 - ✅ DTOs: StatementUploadDto, ParsedTransactionDto, StatementUploadSummaryDto
-- ✅ Abstractions: IPdfTextExtractor, IStatementParsingService, ICategoryProvider, ITransactionCreationService, IFileStorageService
+- ✅ Abstractions: IPdfTextExtractor, IStatementParsingService, ICategoryProvider, ITransactionCreationService
 - ✅ StatementImportErrors for structured error handling
 
 **Infrastructure Layer:**
@@ -47,7 +47,7 @@
 - ✅ PdfTextExtractor (PdfPig library)
 - ✅ SpendingCategoryProvider (cross-module: reads categories from Spending module)
 - ✅ SpendingTransactionCreationService (cross-module: creates transactions in Spending module)
-- ✅ LocalFileStorageService (stores PDFs in user-specific directories)
+- ✅ PDFs are never stored: only their text is read, during the upload request
 - ✅ Entity configurations (StatementUploadConfiguration, ParsedTransactionConfiguration)
 - ✅ Service registration extensions
 
@@ -69,7 +69,7 @@
 - Id (uuid, PK)
 - UserId (uuid, indexed)
 - OriginalFileName (varchar(500))
-- StoredFilePath (varchar(1000))
+- StoredFilePath (varchar(1000), nullable; only set on old uploads)
 - UploadedAt (timestamp)
 - Status (integer) -- Uploading=0, Parsing=1, PendingReview=2, Confirmed=3, Failed=4, Cancelled=5
 - ErrorMessage (varchar(2000), nullable)
@@ -122,7 +122,6 @@
 **Application Tests (8 tests):**
 - UploadStatementHandlerTests.cs (4 tests)
   - Happy path: full pipeline from upload through AI parsing
-  - File storage failure handling
   - PDF extraction failure handling
   - AI parsing failure handling
 - ConfirmImportHandlerTests.cs (4 tests)
@@ -195,13 +194,12 @@ src/Modules/StatementImport/
 │   ├── Events/ (StatementImportConfirmedEvent)
 │   └── Repositories/ (IStatementUploadRepository)
 ├── StatementImport.Application/
-│   ├── Abstractions/ (IPdfTextExtractor, IStatementParsingService, ICategoryProvider, ITransactionCreationService, IFileStorageService)
+│   ├── Abstractions/ (IPdfTextExtractor, IStatementParsingService, ICategoryProvider, ITransactionCreationService)
 │   ├── DTOs/ (StatementUploadDto, ParsedTransactionDto, StatementUploadSummaryDto)
 │   ├── Features/ (UploadStatement, GetPendingImport, GetUserImports, UpdateParsedTransactions, ConfirmImport, CancelImport)
 │   ├── Extensions/ (ServiceCollectionExtensions)
 │   └── StatementImportErrors.cs
 ├── StatementImport.Infrastructure/
-│   ├── FileStorage/ (LocalFileStorageService)
 │   ├── Persistence/ (StatementImportDbContext, Configurations, Repositories)
 │   ├── Services/ (OpenAiStatementParsingService, PdfTextExtractor, SpendingCategoryProvider, SpendingTransactionCreationService)
 │   └── Extensions/ (ServiceCollectionExtensions)
@@ -307,9 +305,6 @@ Add the following to `appsettings.json`:
   "OpenAI": {
     "ApiKey": "your-openai-api-key",
     "Model": "gpt-4o-mini"
-  },
-  "FileStorage": {
-    "BasePath": "./uploads/statements"
   }
 }
 ```
@@ -330,7 +325,6 @@ Add the following to `appsettings.json`:
 - [x] AI integration (OpenAI GPT-4o-mini)
 - [x] PDF text extraction (PdfPig)
 - [x] Cross-module integration with Spending module
-- [x] File storage service
 - [x] Comprehensive test suite (28 tests passing)
 - [x] Authentication/Authorization implemented
 - [x] User ownership validation
@@ -352,7 +346,7 @@ Add the following to `appsettings.json`:
 | StatementImport.AiParsingFailed | OpenAI parsing returned error |
 | StatementImport.NoTransactions | AI parsed zero transactions from statement |
 | StatementImport.TransactionCreationFailed | Failed to create transaction in Spending module |
-| StatementImport.FileStorageFailed | File storage operation failed |
+| StatementImport.PdfHasNoText | The PDF is a scan or photo without text |
 
 ---
 

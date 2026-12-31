@@ -14,6 +14,7 @@ namespace Notifications.Application.Tests;
 public class BudgetWarningEventHandlerTests
 {
     private readonly Mock<INotificationRepository> _mockRepository;
+    private readonly Mock<IAlertPreferencesRepository> _mockPreferences = new();
     private readonly Mock<IEmailService> _mockEmailService;
     private readonly Mock<INotificationsUnitOfWork> _mockUnitOfWork;
     private readonly BudgetWarningEventHandler _handler;
@@ -24,8 +25,11 @@ public class BudgetWarningEventHandlerTests
         _mockEmailService = new Mock<IEmailService>();
         _mockEmailService.Setup(x => x.IsEnabled).Returns(true);
         _mockUnitOfWork = new Mock<INotificationsUnitOfWork>();
+        _mockPreferences.Setup(x => x.GetAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Guid userId, CancellationToken _) => AlertPreferences.Default(userId));
         _handler = new BudgetWarningEventHandler(
             _mockRepository.Object,
+            _mockPreferences.Object,
             _mockEmailService.Object,
             _mockUnitOfWork.Object
         );

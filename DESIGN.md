@@ -37,7 +37,7 @@ A layout sets `data-density` once. Components read the variables and never check
 
 ## 2. Colour
 
-Light and dark follow the operating system. Components use semantic names only: no hex values, no Tailwind palette colours, no `dark:` variants.
+Light and dark follow the device, or the choice under Settings (`data-theme` on `<html>`). Each token in `globals.css` holds both values with `light-dark()`. Components use semantic names only: no hex values, no Tailwind palette colours, no `dark:` variants.
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
@@ -88,6 +88,7 @@ Light and dark follow the operating system. Components use semantic names only: 
 - **Dialogs** and dropdowns sit above the page by border and scrim, not shadow.
 - **Meters** are 6px tall, with the value written beside them.
 - **Buttons** are primary (filled accent), secondary (outlined) or ghost. One primary per view.
+- **Switches** apply right away. Forms with a save button don't use them.
 - **Focus** is a 2px accent outline on every interactive element.
 - **Loading** uses skeletons in the shape of the coming content. **Empty** states say what is missing and what to do next. **Errors** never fall back to showing `$0.00`.
 

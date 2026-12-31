@@ -11,9 +11,10 @@ public sealed class BudgetExceededEventHandler : BudgetAlertHandler, IEventHandl
 {
     public BudgetExceededEventHandler(
         INotificationRepository notificationRepository,
+        IAlertPreferencesRepository preferences,
         IEmailService emailService,
         INotificationsUnitOfWork unitOfWork)
-        : base(notificationRepository, emailService, unitOfWork)
+        : base(notificationRepository, preferences, emailService, unitOfWork)
     {
     }
 

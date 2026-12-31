@@ -7,6 +7,8 @@ const issuer = 'https://localhost:9443/';
 const { publicKey, privateKey } = await jose.generateKeyPair('RS256');
 const jwk = { ...(await jose.exportJWK(publicKey)), kid: 'test', alg: 'RS256', use: 'sig' };
 const failedOnce = new Set();
+/** What the app asked Auth0 to do, for the tests */
+const calls = [];
 
 const tls = { key: fs.readFileSync('.certs/key.pem'), cert: fs.readFileSync('.certs/cert.pem') };
 https.createServer(tls, async (request, response) => {
@@ -17,6 +19,12 @@ https.createServer(tls, async (request, response) => {
     response.writeHead(status, { 'content-type': 'application/json' });
     response.end(JSON.stringify(value));
   };
+
+  if (request.method === 'DELETE' && url.pathname.startsWith('/api/v2/users/')) {
+    calls.push(`removed ${decodeURIComponent(url.pathname.slice('/api/v2/users/'.length))}`);
+    response.writeHead(204);
+    return response.end();
+  }
 
   switch (url.pathname) {
     case '/.well-known/openid-configuration':
@@ -45,6 +53,13 @@ https.createServer(tls, async (request, response) => {
       const { sub } = jose.decodeJwt(request.headers.authorization.slice('Bearer '.length));
       return json({ sub, email: `${sub.split('|')[1]}@example.com`, email_verified: !sub.includes('unverified') });
     }
+    case '/oauth/token':
+      return json({ access_token: 'management', token_type: 'Bearer', expires_in: 60 });
+    case '/dbconnections/change_password':
+      calls.push(`password reset for ${JSON.parse(body).email}`);
+      return response.end("We've just sent you an email to reset your password.");
+    case '/calls':
+      return json(calls);
     case '/v1/chat/completions':
       return answerAsOpenAi(body, json, response);
     default:

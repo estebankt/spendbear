@@ -15,10 +15,13 @@ public sealed class NotificationsDbContext : BaseDbContext, INotificationsUnitOf
 
     public DbSet<Notification> Notifications => Set<Notification>();
 
+    public DbSet<AlertPreferences> AlertPreferences => Set<AlertPreferences>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema("notifications");
         modelBuilder.ApplyConfiguration(new NotificationConfiguration());
+        modelBuilder.ApplyConfiguration(new AlertPreferencesConfiguration());
 
         base.OnModelCreating(modelBuilder);
     }

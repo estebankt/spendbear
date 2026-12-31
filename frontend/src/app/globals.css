@@ -2,47 +2,34 @@
 
 /* Design tokens. Rules for using them are in /DESIGN.md. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light dark; /* Follows the device, unless the customer chose one below */
 
-  --canvas: #fafaf8;
-  --surface: #ffffff;
-  --sunken: #f1f1ed;
-  --line: rgb(23 24 22 / 0.12);
-  --control: rgb(23 24 22 / 0.5);
-  --ink: #171816;
-  --muted: #5e605a;
-  --accent: #24487f;
-  --on-accent: #ffffff;
-  --scrim: rgb(23 24 22 / 0.4);
+  --canvas: light-dark(#fafaf8, #121311);
+  --surface: light-dark(#ffffff, #1a1b19);
+  --sunken: light-dark(#f1f1ed, #242522);
+  --line: light-dark(rgb(23 24 22 / 0.12), rgb(255 255 255 / 0.12));
+  --control: light-dark(rgb(23 24 22 / 0.5), rgb(255 255 255 / 0.42));
+  --ink: light-dark(#171816, #f1f1ec);
+  --muted: light-dark(#5e605a, #a5a79f);
+  --accent: light-dark(#24487f, #9dbbea);
+  --on-accent: light-dark(#ffffff, #10192a);
+  --scrim: light-dark(rgb(23 24 22 / 0.4), rgb(0 0 0 / 0.6));
 
   /* Financial states only */
-  --positive: #1b6b45;
-  --negative: #a93628;
-  --warning: #855700;
+  --positive: light-dark(#1b6b45, #74c69d);
+  --negative: light-dark(#a93628, #f0988b);
+  --warning: light-dark(#855700, #ddb35c);
 
   /* Failures and form errors */
-  --danger: #a93628;
+  --danger: light-dark(#a93628, #f0988b);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --canvas: #121311;
-    --surface: #1a1b19;
-    --sunken: #242522;
-    --line: rgb(255 255 255 / 0.12);
-    --control: rgb(255 255 255 / 0.42);
-    --ink: #f1f1ec;
-    --muted: #a5a79f;
-    --accent: #9dbbea;
-    --on-accent: #10192a;
-    --scrim: rgb(0 0 0 / 0.6);
+:root[data-theme="light"] {
+  color-scheme: light;
+}
 
-    --positive: #74c69d;
-    --negative: #f0988b;
-    --warning: #ddb35c;
-
-    --danger: #f0988b;
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 /* Density is set once per layout */

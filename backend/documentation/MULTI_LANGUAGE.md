@@ -1,5 +1,7 @@
 # SpendBear i18n Plan (English + Spanish)
 
+> A plan for later, nothing of it exists yet. It mentions Redis, which SpendBear doesn't have: decide first whether the language needs a cache at all.
+
 ## Approach
 
 - Backend returns **localized strings** (not keys) based on user's stored language preference

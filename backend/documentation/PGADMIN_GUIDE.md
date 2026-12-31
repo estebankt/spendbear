@@ -11,7 +11,6 @@ docker-compose up -d
 
 This will start:
 - PostgreSQL (port 5432)
-- Redis (port 6379)
 - pgAdmin (port 5050)
 - API (ports 5109, 7036)
 

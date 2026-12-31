@@ -33,9 +33,7 @@ The web interface for SpendBear — a personal finance management application. B
 # Install dependencies
 npm install
 
-# Create local env file
-cp .env.example .env.local
-# Edit .env.local with your values (see Environment Variables below)
+# Create .env.local (see Environment Variables below)
 
 # Start the development server
 npm run dev
@@ -152,4 +150,4 @@ Deployments use the Vercel CLI rather than Vercel's GitHub integration (GitHub a
 ## Related
 
 - [Backend README](../backend/README.md) — API endpoints, architecture, local backend setup
-- [Backend documentation](../backend/documentation/) — full API reference, architecture doc, module summaries
+- [Backend documentation](../backend/documentation/) — API reference, architecture, modules, status

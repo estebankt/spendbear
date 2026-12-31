@@ -55,7 +55,7 @@ These are non-negotiable. Do not introduce patterns that violate them.
 
 - **No MediatR** — handlers are registered directly with the DI container and invoked explicitly. No pipeline magic.
 - **No AutoMapper** — use explicit mapping methods or simple static mappers.
-- **No direct cross-module references** — modules may not reference each other's projects. Cross-module communication happens via domain events only.
+- **No direct cross-module references** — modules may not reference each other's projects. Cross-module communication happens via domain events (reference only the other module's `Domain`, for the event types) or interfaces in the SharedKernel.
 - **Result\<T\> over exceptions** — expected failures (validation, not-found, business rule violations) return `Result<T>`. Exceptions are reserved for invariant violations and unexpected infrastructure failures.
 - **Layer order: Domain → Application → Infrastructure → Api** — no upward references. Domain has no dependencies on outer layers.
 - **Outbox pattern for event delivery** — domain events are written atomically to `shared.outbox_messages` within the same transaction as the state change. A background processor dispatches them asynchronously.
@@ -111,7 +111,8 @@ Both pipelines in Azure DevOps (`spendbear` org, `SpendBear` project) are path-s
 
 | File | Contents |
 |---|---|
-| `backend/CLAUDE.md` | Full backend architecture, module structure, coding conventions, DI patterns, testing strategy |
-| `frontend/CLAUDE.md` | Full frontend architecture, API client setup, hook patterns, component guidelines, all env vars |
+| `backend/CLAUDE.md` | Backend structure, rules and commands |
+| `frontend/CLAUDE.md` | Frontend data flow, rules and commands |
+| `DESIGN.md` | Look, wording and animation of the app |
 | `backend/documentation/OPERATIONS.md` | Health checks, alerts, undoing a release, restoring the database |
-| `backend/documentation/` | Architecture doc, API reference, Azure deployment guide, outbox pattern summary, module summaries |
+| `backend/documentation/` | Architecture, modules, API reference, requirements and status, tests, Azure deployment guide, outbox pattern |

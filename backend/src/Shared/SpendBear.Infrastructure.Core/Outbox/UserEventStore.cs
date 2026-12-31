@@ -14,7 +14,7 @@ public sealed class UserEventStore : IUserEventStore
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection not configured");
     }
 
-    public async Task DeleteAsync(Guid userId, CancellationToken cancellationToken)
+    public async Task<int> DeleteAsync(Guid userId, CancellationToken cancellationToken)
     {
         // The processor keeps a row locked while it handles the event, so this waits for it
         const string sql = "DELETE FROM shared.outbox_messages WHERE payload->>'UserId' = @userId";
@@ -23,6 +23,6 @@ public sealed class UserEventStore : IUserEventStore
         await connection.OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("userId", userId.ToString());
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        return await command.ExecuteNonQueryAsync(cancellationToken);
     }
 }

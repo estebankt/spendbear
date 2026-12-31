@@ -6,6 +6,8 @@ namespace Identity.Application.Features.DeleteAccount;
 
 public sealed class DeleteAccountHandler
 {
+    private const int MaxRounds = 20;
+
     private readonly IUserRepository _userRepository;
     private readonly IEnumerable<IUserDataStore> _stores;
     private readonly IUserEventStore _events;
@@ -33,22 +35,23 @@ public sealed class DeleteAccountHandler
         if (user is null)
             return Result.Failure(IdentityErrors.UserNotFound);
 
-        // Twice, because an event handled meanwhile can write a total or an alert again.
-        // Once the events are gone, nothing does.
-        await DeleteFromStoresAsync(user.Id, cancellationToken);
-        await _events.DeleteAsync(user.Id, cancellationToken);
-        await DeleteFromStoresAsync(user.Id, cancellationToken);
+        // An event handled meanwhile can write a total, an alert or another event. So repeat until
+        // a round finds no events: nothing was being handled then, and nothing follows.
+        var round = 0;
+        do
+        {
+            if (++round > MaxRounds)
+                throw new InvalidOperationException($"New data kept arriving while deleting the account {user.Id}");
+
+            foreach (var store in _stores)
+                await store.DeleteAsync(user.Id, cancellationToken);
+        }
+        while (await _events.DeleteAsync(user.Id, cancellationToken) > 0);
 
         await _userRepository.DeleteAsync(user, cancellationToken);
         await _userRepository.UnitOfWork.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation("Deleted the account {UserId}", user.Id);
         return Result.Success();
-    }
-
-    private async Task DeleteFromStoresAsync(Guid userId, CancellationToken cancellationToken)
-    {
-        foreach (var store in _stores)
-            await store.DeleteAsync(userId, cancellationToken);
     }
 }

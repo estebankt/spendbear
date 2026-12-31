@@ -16,6 +16,9 @@ public interface IUserDataStore
 /// <summary>Deletes the stored events of a user, which carry a copy of their data.</summary>
 public interface IUserEventStore
 {
-    /// <summary>Waits for an event that is being handled right now. Safe to repeat.</summary>
-    Task DeleteAsync(Guid userId, CancellationToken cancellationToken);
+    /// <summary>
+    /// Waits for an event that is being handled right now. Safe to repeat. Returns how many events
+    /// there were: handling one can store more data and events, so only 0 means that nothing follows.
+    /// </summary>
+    Task<int> DeleteAsync(Guid userId, CancellationToken cancellationToken);
 }

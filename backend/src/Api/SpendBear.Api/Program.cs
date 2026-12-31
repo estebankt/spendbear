@@ -41,7 +41,9 @@ try
     builder.Host.UseSerilog((context, services, configuration) => configuration
         .ReadFrom.Configuration(context.Configuration)
         .ReadFrom.Services(services)
-        .Enrich.FromLogContext());
+        .Enrich.FromLogContext(),
+        // Otherwise two hosts starting at once in one process, as in the tests, fight over the static logger
+        preserveStaticLogger: true);
 
     // Add services to the container.
 

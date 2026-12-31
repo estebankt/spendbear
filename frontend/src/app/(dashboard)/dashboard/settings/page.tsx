@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import Alerts from '@/components/dashboard/settings/Alerts';
 import Appearance from '@/components/dashboard/settings/Appearance';
 import Profile from '@/components/dashboard/settings/Profile';
@@ -16,6 +17,10 @@ export default function SettingsPage() {
         <Security />
         <YourData />
       </div>
+      <p className="mt-4 flex justify-center gap-4 text-xs text-muted">
+        <Link href="/privacy" className="hover:text-ink">Privacy</Link>
+        <Link href="/terms" className="hover:text-ink">Terms</Link>
+      </p>
     </div>
   );
 }

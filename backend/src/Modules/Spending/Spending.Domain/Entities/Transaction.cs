@@ -10,6 +10,10 @@ public class Transaction : AggregateRoot
     public DateTime Date { get; private set; }
     public string Description { get; private set; } = string.Empty;
     public Guid CategoryId { get; private set; }
+
+    /// <summary>The customer's own words. Null = none.</summary>
+    public string? Notes { get; private set; }
+
     public Guid UserId { get; private set; }
     public TransactionType Type { get; private set; }
 
@@ -21,7 +25,7 @@ public class Transaction : AggregateRoot
 
     private Transaction() { }
 
-    private Transaction(Money amount, DateTime date, string description, Guid categoryId, Guid userId, TransactionType type)
+    private Transaction(Money amount, DateTime date, string description, Guid categoryId, Guid userId, TransactionType type, string? notes)
     {
         Amount = amount;
         Date = date;
@@ -29,9 +33,10 @@ public class Transaction : AggregateRoot
         CategoryId = categoryId;
         UserId = userId;
         Type = type;
+        Notes = CleanNotes(notes);
     }
 
-    public static Result<Transaction> Create(Money amount, DateTime date, string description, Guid categoryId, Guid userId, TransactionType type)
+    public static Result<Transaction> Create(Money amount, DateTime date, string description, Guid categoryId, Guid userId, TransactionType type, string? notes = null)
     {
         if (amount == null)
             return Result.Failure<Transaction>(new Error("Transaction.InvalidAmount", "Amount is required"));
@@ -42,7 +47,7 @@ public class Transaction : AggregateRoot
         if (categoryId == Guid.Empty)
             return Result.Failure<Transaction>(new Error("Transaction.InvalidCategory", "CategoryId is required"));
 
-        var transaction = new Transaction(amount, date, description, categoryId, userId, type);
+        var transaction = new Transaction(amount, date, description, categoryId, userId, type, notes);
 
         // Raise domain event
         transaction.RaiseDomainEvent(new TransactionCreatedEvent(
@@ -71,7 +76,7 @@ public class Transaction : AggregateRoot
         return result;
     }
 
-    public void Update(Money amount, DateTime date, string description, Guid categoryId, TransactionType type)
+    public void Update(Money amount, DateTime date, string description, Guid categoryId, TransactionType type, string? notes)
     {
         // Capture old values before updating
         var oldAmount = Amount.Amount;
@@ -85,6 +90,7 @@ public class Transaction : AggregateRoot
         Description = description;
         CategoryId = categoryId;
         Type = type;
+        Notes = CleanNotes(notes);
 
         // Raise domain event with old and new values
         RaiseDomainEvent(new TransactionUpdatedEvent(
@@ -101,6 +107,10 @@ public class Transaction : AggregateRoot
             oldDate
         ));
     }
+
+    public void MoveToCategory(Guid categoryId) => Update(Amount, Date, Description, categoryId, Type, Notes);
+
+    private static string? CleanNotes(string? notes) => string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
 
     public void Delete()
     {

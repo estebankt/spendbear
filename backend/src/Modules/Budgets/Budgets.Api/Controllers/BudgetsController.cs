@@ -3,6 +3,7 @@ using Budgets.Api.Models;
 using Budgets.Application.Features.Budgets.CreateBudget;
 using Budgets.Application.Features.Budgets.DeleteBudget;
 using Budgets.Application.Features.Budgets.GetBudgets;
+using Budgets.Application.Features.Budgets.PauseBudget;
 using Budgets.Application.Features.Budgets.UpdateBudget;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -21,17 +22,20 @@ public sealed class BudgetsController : ControllerBase
     private readonly GetBudgetsHandler _getBudgetsHandler;
     private readonly UpdateBudgetHandler _updateBudgetHandler;
     private readonly DeleteBudgetHandler _deleteBudgetHandler;
+    private readonly PauseBudgetHandler _pauseBudgetHandler;
 
     public BudgetsController(
         CreateBudgetHandler createBudgetHandler,
         GetBudgetsHandler getBudgetsHandler,
         UpdateBudgetHandler updateBudgetHandler,
-        DeleteBudgetHandler deleteBudgetHandler)
+        DeleteBudgetHandler deleteBudgetHandler,
+        PauseBudgetHandler pauseBudgetHandler)
     {
         _createBudgetHandler = createBudgetHandler;
         _getBudgetsHandler = getBudgetsHandler;
         _updateBudgetHandler = updateBudgetHandler;
         _deleteBudgetHandler = deleteBudgetHandler;
+        _pauseBudgetHandler = pauseBudgetHandler;
     }
 
     /// <summary>
@@ -56,7 +60,8 @@ public sealed class BudgetsController : ControllerBase
             request.Period,
             request.StartDate ?? DateTime.UtcNow.Date,
             request.CategoryId,
-            request.WarningThreshold
+            request.WarningThreshold,
+            request.AlertLevels
         );
 
         var validationResult = CreateBudgetValidator.Validate(command);
@@ -121,10 +126,31 @@ public sealed class BudgetsController : ControllerBase
             request.Period,
             request.StartDate,
             request.CategoryId,
-            request.WarningThreshold
+            request.WarningThreshold,
+            request.AlertLevels
         );
 
         var result = await _updateBudgetHandler.Handle(command, userId.Value);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(result.Error);
+    }
+
+    /// <summary>
+    /// Pause a budget, or resume it. A paused budget still counts and renews, but sends no alerts
+    /// </summary>
+    /// <response code="200">The budget</response>
+    /// <response code="400">Budget not found</response>
+    /// <response code="401">Missing or invalid authentication token</response>
+    [HttpPut("{id}/paused")]
+    public async Task<IActionResult> PauseBudget(Guid id, [FromBody] PauseBudgetRequest request)
+    {
+        var userId = User.GetUserId();
+        if (userId == null)
+            return Unauthorized(new { Error = "User ID not found in token" });
+
+        var result = await _pauseBudgetHandler.Handle(id, request.IsPaused, userId.Value);
 
         return result.IsSuccess
             ? Ok(result.Value)

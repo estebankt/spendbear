@@ -4,12 +4,13 @@ import { cn } from '@/lib/utils';
 interface MeterProps {
   /** 0 to 100. Larger values fill the track. */
   value: number;
-  tone?: 'accent' | 'positive' | 'warning' | 'negative';
+  tone?: 'accent' | 'muted' | 'positive' | 'warning' | 'negative';
   className?: string;
 }
 
 const TONES = {
   accent: 'bg-accent',
+  muted: 'bg-control',
   positive: 'bg-positive',
   warning: 'bg-warning',
   negative: 'bg-negative',

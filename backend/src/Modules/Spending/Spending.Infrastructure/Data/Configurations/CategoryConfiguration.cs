@@ -26,6 +26,12 @@ public class CategoryConfiguration : IEntityTypeConfiguration<Category>
             .IsRequired()
             .HasDefaultValue(false);
 
+        builder.Property(c => c.Icon)
+            .HasMaxLength(50);
+
+        builder.Property(c => c.Color)
+            .HasMaxLength(20);
+
         // Index for user queries
         builder.HasIndex(c => c.UserId);
 

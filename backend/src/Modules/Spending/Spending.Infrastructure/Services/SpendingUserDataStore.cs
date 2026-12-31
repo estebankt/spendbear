@@ -30,7 +30,7 @@ public sealed class SpendingUserDataStore : IUserDataStore
             ["categories"] = await _context.Set<Category>().AsNoTracking()
                 .Where(c => !c.IsSystemCategory && c.UserId == userId)
                 .OrderBy(c => c.Name)
-                .Select(c => new { c.Id, c.Name, c.Description })
+                .Select(c => new { c.Id, c.Name, c.Description, c.Icon, c.Color })
                 .ToListAsync(cancellationToken),
             ["transactions"] = transactions.Select(t => new
             {
@@ -40,6 +40,7 @@ public sealed class SpendingUserDataStore : IUserDataStore
                 t.Amount.Amount,
                 t.Amount.Currency,
                 t.Description,
+                t.Notes,
                 t.CategoryId,
                 Category = names.GetValueOrDefault(t.CategoryId)
             }).ToList()

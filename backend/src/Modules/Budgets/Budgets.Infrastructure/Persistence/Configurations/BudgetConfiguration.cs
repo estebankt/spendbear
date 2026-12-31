@@ -54,6 +54,19 @@ public sealed class BudgetConfiguration : IEntityTypeConfiguration<Budget>
             .IsRequired()
             .HasColumnType("decimal(5,2)");
 
+        // Empty means only the warning threshold, as for budgets saved before this column existed
+        builder.PrimitiveCollection<List<decimal>>("_alertLevels")
+            .HasColumnName("AlertLevels")
+            .IsRequired()
+            .HasDefaultValueSql("'{}'");
+        builder.Ignore(b => b.AlertLevels);
+
+        builder.Property(b => b.AlertedLevel)
+            .HasColumnType("decimal(5,2)");
+
+        builder.Property(b => b.IsPaused)
+            .HasDefaultValue(false);
+
         builder.Property(b => b.IsExceeded)
             .IsRequired();
 

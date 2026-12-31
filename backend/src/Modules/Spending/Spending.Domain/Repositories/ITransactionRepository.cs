@@ -31,5 +31,8 @@ public interface ITransactionRepository : IRepository<Transaction>
     /// <summary>Count and sums of every matching transaction, not only of one page.</summary>
     Task<TransactionTotals> GetTotalsAsync(TransactionFilter filter, CancellationToken cancellationToken = default);
 
+    /// <summary>To change them: these are tracked, unlike the lists above.</summary>
+    Task<List<Transaction>> GetByCategoryAsync(Guid userId, Guid categoryId, CancellationToken cancellationToken = default);
+
     Task<bool> ImportExistsAsync(Guid importId, CancellationToken cancellationToken = default);
 }

@@ -16,6 +16,8 @@ public sealed record BudgetDto(
     decimal RemainingAmount,
     decimal PercentageUsed,
     decimal WarningThreshold,
+    IReadOnlyList<decimal> AlertLevels,
+    bool IsPaused,
     bool IsExceeded,
     bool WarningTriggered
 )
@@ -35,6 +37,8 @@ public sealed record BudgetDto(
             budget.RemainingAmount,
             budget.PercentageUsed,
             budget.WarningThreshold,
+            budget.AlertLevels,
+            budget.IsPaused,
             budget.IsExceeded,
             budget.WarningTriggered
         );

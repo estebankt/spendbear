@@ -30,6 +30,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPdfTextExtractor, PdfTextExtractor>();
         services.AddScoped<IStatementParsingService, OpenAiStatementParsingService>();
         services.AddScoped<ICategoryProvider, SpendingCategoryProvider>();
+        services.AddScoped<IEventHandler<Spending.Domain.Events.CategoryDeletedEvent>, CategoryDeletedEventHandler>();
         services.AddScoped<IUserDataStore, StatementImportUserDataStore>();
         services.AddHostedService<StoredStatementCleanupService>();
         services.AddHostedService<StatementParsingWorker>();

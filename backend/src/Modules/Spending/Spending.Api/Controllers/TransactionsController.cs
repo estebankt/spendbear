@@ -61,7 +61,8 @@ public class TransactionsController : ControllerBase
             request.Date,
             request.Description,
             request.CategoryId,
-            request.Type
+            request.Type,
+            request.Notes
         );
 
         // Validate
@@ -175,7 +176,8 @@ public class TransactionsController : ControllerBase
             request.Date,
             request.Description,
             request.CategoryId,
-            request.Type
+            request.Type,
+            request.Notes
         );
 
         // Validate
@@ -225,13 +227,15 @@ public class TransactionsController : ControllerBase
 /// <param name="Description">Transaction description</param>
 /// <param name="CategoryId">Category ID this transaction belongs to</param>
 /// <param name="Type">Transaction type (Income or Expense)</param>
+/// <param name="Notes">Optional, up to 1000 characters</param>
 public record CreateTransactionRequest(
     decimal Amount,
     string Currency,
     DateTime Date,
     string Description,
     Guid CategoryId,
-    TransactionType Type
+    TransactionType Type,
+    string? Notes = null
 );
 
 /// <summary>
@@ -243,11 +247,13 @@ public record CreateTransactionRequest(
 /// <param name="Description">Updated description</param>
 /// <param name="CategoryId">Updated category ID</param>
 /// <param name="Type">Updated transaction type</param>
+/// <param name="Notes">Updated notes. Leaving it out removes them</param>
 public record UpdateTransactionRequest(
     decimal Amount,
     string Currency,
     DateTime Date,
     string Description,
     Guid CategoryId,
-    TransactionType Type
+    TransactionType Type,
+    string? Notes = null
 );

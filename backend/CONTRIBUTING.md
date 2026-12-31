@@ -13,7 +13,7 @@ Thank you for your interest in contributing! SpendBear is an open source project
 ## Getting Started
 
 1. Fork the repository
-2. Follow the [Local Development Setup](./README.md#local-development-setup) in the README
+2. Follow the [Getting Started](./README.md#getting-started) in the README
 3. Create a feature branch from `main`:
    ```bash
    git checkout -b feat/your-feature-name

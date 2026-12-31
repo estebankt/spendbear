@@ -127,6 +127,17 @@ public class SecurityApiTests : ApiTestBase
         var bensBudget = await ben.PostAsJsonAsync("/api/budgets", Budget(bensCategory));
         var movedBudget = await ben.PutAsJsonAsync($"/api/budgets/{await IdAsync(bensBudget)}", Budget(anasCategory));
         (await ErrorCodeAsync(movedBudget)).Should().Be("Category.NotAvailable");
+
+        var renamed = await ben.PutAsJsonAsync($"/api/spending/categories/{anasCategory}", new { name = "Ben was here" });
+        (await ErrorCodeAsync(renamed)).Should().Be("Category.NotAvailable");
+        var deleted = await ben.DeleteAsync($"/api/spending/categories/{anasCategory}?moveTo={bensCategory}");
+        (await ErrorCodeAsync(deleted)).Should().Be("Category.NotAvailable");
+        var movedToAnas = await ben.DeleteAsync($"/api/spending/categories/{bensCategory}?moveTo={anasCategory}");
+        (await ErrorCodeAsync(movedToAnas)).Should().Be("Category.InvalidReplacement");
+
+        var anasBudget = await IdAsync(await ana.PostAsJsonAsync("/api/budgets", Budget(anasCategory)));
+        (await ErrorCodeAsync(await ben.PutAsJsonAsync($"/api/budgets/{anasBudget}/paused", new { isPaused = true })))
+            .Should().Be("Budget.NotFound");
     }
 
     [Fact]

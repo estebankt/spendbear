@@ -25,6 +25,19 @@ public class CategoryRepository : ICategoryRepository
             .FirstOrDefaultAsync(c => c.Name == name && (c.UserId == userId || c.IsSystemCategory), cancellationToken);
     }
 
+    public Task<bool> IsNameTakenAsync(string name, Guid userId, Guid? exceptId = null, CancellationToken cancellationToken = default)
+    {
+        var lower = name.Trim().ToLowerInvariant();
+        return _context.Set<Category>().AnyAsync(
+            c => c.Name.ToLower() == lower && c.Id != exceptId && (c.UserId == userId || c.IsSystemCategory),
+            cancellationToken);
+    }
+
+    public Task<int> CountForUserAsync(Guid userId, CancellationToken cancellationToken = default)
+        => _context.Set<Category>().CountAsync(c => !c.IsSystemCategory && c.UserId == userId, cancellationToken);
+
+    public void Remove(Category category) => _context.Set<Category>().Remove(category);
+
     public async Task AddAsync(Category category, CancellationToken cancellationToken = default)
     {
         await _context.Set<Category>().AddAsync(category, cancellationToken);

@@ -26,6 +26,8 @@ export const categorySchema = z.object({
   name: z.string(),
   description: z.string().nullish(),
   isSystemCategory: z.boolean(),
+  icon: z.string().nullish(),
+  color: z.string().nullish(),
 });
 
 export const transactionSchema = z.object({
@@ -36,6 +38,7 @@ export const transactionSchema = z.object({
   description: z.string(),
   categoryId: z.string(),
   type: z.enum(['Income', 'Expense']),
+  notes: z.string().nullish(),
 });
 
 /** The totals cover every matching transaction, not only this page. */
@@ -59,6 +62,8 @@ export const budgetSchema = z.object({
   remainingAmount: z.number(),
   percentageUsed: z.number(),
   warningThreshold: z.number(),
+  alertLevels: z.number().array(),
+  isPaused: z.boolean(),
   isExceeded: z.boolean(),
   warningTriggered: z.boolean(),
 });

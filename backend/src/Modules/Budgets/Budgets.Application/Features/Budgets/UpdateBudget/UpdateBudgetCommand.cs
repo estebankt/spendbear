@@ -9,5 +9,6 @@ public sealed record UpdateBudgetCommand(
     BudgetPeriod Period,
     DateTime? StartDate, // Null = keep the current one
     Guid? CategoryId,
-    decimal WarningThreshold
+    decimal WarningThreshold,
+    IReadOnlyCollection<decimal>? AlertLevels = null // Null = only the warning threshold
 );

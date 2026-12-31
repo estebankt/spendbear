@@ -22,6 +22,7 @@ export default function TopBudgets() {
 
   const budgets = useMemo(() => {
     return (budgetsData ?? [])
+      .filter((b) => !b.isPaused)
       .map((b) => mapBudget(b, categories))
       .sort((a, b) => b.percentageUsed - a.percentageUsed)
       .slice(0, 3);

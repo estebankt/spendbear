@@ -1,7 +1,7 @@
 'use client';
 
 import { AnimatePresence } from 'motion/react';
-import { useForm } from 'react-hook-form';
+import { useController, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { createBudgetSchema, type CreateBudgetInput } from '@/lib/api/schemas';
 import { useCreateBudget, useUpdateBudget } from '@/lib/hooks/use-budgets';
@@ -37,6 +37,8 @@ export default function BudgetFormDialog({ open, onOpenChange, budget }: BudgetF
   );
 }
 
+const ALERT_LEVELS = [50, 75, 90, 100];
+
 interface BudgetFormProps {
   budget: ApiBudget | null;
   /** Percentage suggested for a new budget */
@@ -52,6 +54,7 @@ function BudgetForm({ budget, defaultWarning, onClose }: BudgetFormProps) {
   const isEditing = !!budget;
 
   const {
+    control,
     register,
     handleSubmit,
     formState: { errors },
@@ -65,7 +68,7 @@ function BudgetForm({ budget, defaultWarning, onClose }: BudgetFormProps) {
           period: budget.period as CreateBudgetInput['period'],
           startDate: budget.startDate.slice(0, 10),
           categoryId: budget.categoryId || null,
-          warningThreshold: budget.warningThreshold,
+          alertLevels: budget.alertLevels,
         }
       : {
           name: '',
@@ -74,9 +77,12 @@ function BudgetForm({ budget, defaultWarning, onClose }: BudgetFormProps) {
           period: 'Monthly',
           startDate: todayForInput(),
           categoryId: null,
-          warningThreshold: defaultWarning,
+          alertLevels: [defaultWarning],
         },
   });
+
+  const levels = useController({ control, name: 'alertLevels' }).field;
+  const choices = [...new Set([...ALERT_LEVELS, defaultWarning, ...(budget?.alertLevels ?? [])])].sort((a, b) => a - b);
 
   const onSubmit = (data: CreateBudgetInput) => {
     const payload = {
@@ -95,7 +101,7 @@ function BudgetForm({ budget, defaultWarning, onClose }: BudgetFormProps) {
             period: payload.period,
             startDate: payload.startDate,
             categoryId: payload.categoryId,
-            warningThreshold: payload.warningThreshold,
+            alertLevels: payload.alertLevels,
           },
         },
         { onSuccess: onClose }
@@ -152,15 +158,34 @@ function BudgetForm({ budget, defaultWarning, onClose }: BudgetFormProps) {
             <input type="date" {...register('startDate')} className="field" />
           </Field>
 
-          <Field label="Warn me at" hint="(% of the amount)" error={errors.warningThreshold?.message}>
-            <input
-              type="number"
-              min={1}
-              max={100}
-              {...register('warningThreshold', { valueAsNumber: true })}
-              className="field"
-            />
-          </Field>
+          <fieldset>
+            <legend className="mb-1 text-xs font-medium text-ink">
+              Alert me at <span className="font-normal text-muted">(% of the amount, one or more)</span>
+            </legend>
+            <div className="flex flex-wrap gap-1.5">
+              {choices.map((level) => (
+                <label
+                  key={level}
+                  className="flex h-9 cursor-pointer items-center rounded-control border border-control px-3 text-sm text-muted transition-colors has-checked:border-accent has-checked:bg-accent has-checked:font-medium has-checked:text-on-accent has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent"
+                >
+                  <input
+                    type="checkbox"
+                    className="sr-only"
+                    checked={levels.value.includes(level)}
+                    onChange={(event) =>
+                      levels.onChange(
+                        event.target.checked ? [...levels.value, level] : levels.value.filter((other) => other !== level)
+                      )
+                    }
+                  />
+                  {level}%
+                </label>
+              ))}
+            </div>
+            {errors.alertLevels?.message && (
+              <p role="alert" className="mt-1 text-xs text-danger">{errors.alertLevels.message}</p>
+            )}
+          </fieldset>
         </div>
 
         <div className="flex justify-end gap-2 border-t px-card py-3">

@@ -62,7 +62,7 @@ Light and dark follow the device, or the choice under Settings (`data-theme` on 
 - Failures and form errors use `danger`. It shares a hue with `negative` but is a separate token, so either can change alone.
 - State is never carried by colour alone: amounts have `+` or `-`, budgets say "Over" or "Near limit".
 - Proportions use `accent`. Being a large category is not good or bad.
-- Category icons have six muted group tints in `lib/api/mappers.ts`. They help recognition only, and the category name is always present.
+- Category icons have muted tints in `lib/category-look.ts`. Customers choose from the same tints and icons for their own categories. They help recognition only, and the category name is always present.
 
 ## 3. Type
 

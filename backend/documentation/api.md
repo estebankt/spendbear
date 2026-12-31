@@ -1,753 +1,207 @@
-# API Design - SpendBear
+# API Reference
 
-## API Conventions
+What the API really offers. The exact, generated description is at `http://localhost:5109/scalar` and `/openapi/v1.json` while the API runs in development. If the two differ, that one is right and this page needs a fix.
 
-### Base URL
-- Development: `https://localhost:7001/api`
-- Staging: `https://spendbear-staging.azurewebsites.net/api`
-- Production: `https://api.spendbear.com`
+## Basics
 
-### Versioning
-- Version in URL: `/api/v1/`
-- Header versioning for minor changes: `X-API-Version: 1.1`
+| | |
+|---|---|
+| Address | `http://localhost:5109` in development. There is no version in the paths |
+| Sign-in | `Authorization: Bearer <Auth0 access token>` on everything except the health checks. In development without a token, requests run as the seeded test user |
+| Format | JSON, without a wrapper around the data. The two exceptions are the CSV download and the PDF upload |
+| Enums | Names, such as `"Expense"`. Numbers are accepted too |
+| Money | Decimal amounts, such as `45.99`, with a 3-letter currency. The app only uses `USD` |
+| Dates | Calendar dates marked as UTC: `2026-12-31T00:00:00Z`. Analytics takes plain days: `2026-12-31` |
 
-### Authentication
-- Bearer token in Authorization header
-- Token format: `Authorization: Bearer {jwt_token}`
-- Token expiry: 1 hour
-- Refresh token expiry: 7 days
+Customers only ever reach their own data. Another customer's id gives an error: 403 for notifications, 400 elsewhere.
 
-### Response Format
+### Errors
+
 ```json
-{
-  "data": { },
-  "meta": {
-    "timestamp": "2024-11-29T12:00:00Z",
-    "version": "1.0",
-    "requestId": "550e8400-e29b-41d4-a716-446655440000"
-  },
-  "errors": []
-}
+{ "code": "Budget.NotFound", "message": "Budget not found." }
 ```
 
-### Error Response
+`message` can be shown to the customer. Requests that ASP.NET itself rejects, such as an unreadable date, and unexpected errors answer with Problem Details (`application/problem+json`) instead.
+
+| Status | Meaning |
+|---|---|
+| 400 | Not valid. **Spending, budgets and statement import also use this when the id doesn't exist** |
+| 401 | Not signed in, or the token expired |
+| 403 | Another customer's notification |
+| 404 | No profile yet (register first), or no such notification |
+| 429 | Too many requests. `Retry-After` says how many seconds to wait |
+| 503 | Something the API needs is down |
+
+### Limits
+
+Per customer: 300 requests a minute (`RateLimits:RequestsPerMinute`), and 10 statement uploads and retries an hour (`RateLimits:StatementUploadsPerHour`).
+
+### Delay after a change
+
+Budgets, monthly totals and alerts follow a changed transaction through events, usually within a second or two. Reading them right after the change can still give the old numbers.
+
+---
+
+## Identity
+
+| Method and path | What it does | Answer |
+|---|---|---|
+| `POST /api/identity/register` | Creates the profile on the first sign-in. Body: `firstName`, `lastName`. The email comes from Auth0 | 200 `{ "userId" }` |
+| `GET /api/identity/me` | The profile | 200 `{ id, email, firstName, lastName }`, 404 before registering |
+| `PUT /api/identity/me` | Changes `firstName` and `lastName` | 200 |
+| `GET /api/identity/me/export` | Everything stored about the customer | 200 JSON |
+| `DELETE /api/identity/me` | Deletes the customer's data, then the login at Auth0. Can't be undone | 204. 503 when the data is gone but the login isn't: ask again |
+
+Removing the login needs setup, see [OPERATIONS.md](./OPERATIONS.md#removing-logins-from-auth0).
+
+## Transactions
+
+| Method and path | What it does | Answer |
+|---|---|---|
+| `GET /api/spending/transactions` | One page, newest first | 200 |
+| `GET /api/spending/transactions/export` | All matches as CSV. Same filters, no paging | 200 `text/csv` |
+| `POST /api/spending/transactions` | Creates one | 201, the transaction |
+| `PUT /api/spending/transactions/{id}` | Replaces it. Same body as creating | 200, the transaction |
+| `DELETE /api/spending/transactions/{id}` | Deletes it | 204 |
+
+Filters: `startDate`, `endDate`, `categoryId`, `type` (`Expense` or `Income`), `search` (up to 200 characters). Paging: `pageNumber` (1), `pageSize` (50, at most 100).
+
 ```json
-{
-  "type": "https://tools.ietf.org/html/rfc7231#section-6.5.1",
-  "title": "Bad Request",
-  "status": 400,
-  "detail": "The amount must be greater than zero",
-  "instance": "/api/v1/transactions",
-  "errors": {
-    "amount": ["Amount must be greater than zero"],
-    "categoryId": ["Category not found"]
-  },
-  "traceId": "00-982607166a1c3f45892bf3f0d7d57820-4966e4842266874f-00"
-}
-```
-
-### HTTP Status Codes
-- `200 OK` - Successful GET, PUT
-- `201 Created` - Successful POST
-- `204 No Content` - Successful DELETE
-- `400 Bad Request` - Validation errors
-- `401 Unauthorized` - Missing/invalid token
-- `403 Forbidden` - Insufficient permissions
-- `404 Not Found` - Resource not found
-- `409 Conflict` - Business rule violation
-- `422 Unprocessable Entity` - Semantic errors
-- `429 Too Many Requests` - Rate limit exceeded
-- `500 Internal Server Error` - Server error
-
-## Identity Module Endpoints
-
-### POST /api/identity/register
-Register new user after Auth0 authentication
-
-**Request:**
-```json
-{
-  "email": "user@example.com",
-  "firstName": "John",
-  "lastName": "Doe"
-}
-```
-
-**Response (200):**
-```json
-{
-  "userId": "550e8400-e29b-41d4-a716-446655440000"
-}
-```
-
-### GET /api/identity/me
-Get current user profile
-
-**Response (200):**
-```json
-{
-  "id": "550e8400-e29b-41d4-a716-446655440000",
-  "email": "user@example.com",
-  "firstName": "John",
-  "lastName": "Doe",
-  "createdAt": "2024-01-15T10:00:00Z",
-  "lastLoginAt": "2024-01-15T10:00:00Z"
-}
-```
-
-## Spending Module Endpoints
-
-### POST /api/v1/transactions
-Create new transaction
-
-**Request:**
-```json
+// POST /api/spending/transactions
 {
   "amount": 45.99,
   "currency": "USD",
-  "date": "2024-11-29",
-  "categoryId": "550e8400-e29b-41d4-a716-446655440001",
-  "merchant": "Starbucks",
-  "notes": "Morning coffee",
-  "tags": ["coffee", "work"]
+  "date": "2026-12-31T00:00:00Z",
+  "description": "Lunch",
+  "categoryId": "5f0c…",
+  "type": "Expense",
+  "notes": "With the team"
 }
 ```
 
-**Response (201):**
+`notes` is optional, up to 1000 characters. The date can't be in the future.
+
 ```json
+// GET /api/spending/transactions
 {
-  "data": {
-    "transactionId": "550e8400-e29b-41d4-a716-446655440002",
-    "amount": 45.99,
-    "currency": "USD",
-    "date": "2024-11-29",
-    "category": {
-      "id": "550e8400-e29b-41d4-a716-446655440001",
-      "name": "Food & Dining",
-      "icon": "🍔"
-    },
-    "merchant": "Starbucks",
-    "notes": "Morning coffee",
-    "createdAt": "2024-11-29T12:00:00Z"
-  }
+  "items": [{ "id": "…", "amount": 45.99, "currency": "USD", "date": "…", "description": "Lunch",
+              "categoryId": "…", "type": "Expense", "notes": "With the team" }],
+  "totalCount": 120, "pageNumber": 1, "pageSize": 50, "totalPages": 3,
+  "hasPreviousPage": false, "hasNextPage": true,
+  "totalIncome": 3000.00, "totalExpense": 1250.40, "otherCurrencies": 0
 }
 ```
 
-### GET /api/v1/transactions
-Get user transactions with filtering
+The totals cover every page of the filter. `otherCurrencies` counts the transactions they leave out because they aren't in US dollars.
 
-**Query Parameters:**
-- `startDate` - ISO date (2024-11-01)
-- `endDate` - ISO date (2024-11-30)
-- `categoryId` - UUID
-- `minAmount` - decimal
-- `maxAmount` - decimal
-- `merchant` - string (partial match)
-- `page` - int (default: 1)
-- `pageSize` - int (default: 20, max: 100)
-- `sortBy` - date|amount (default: date)
-- `sortOrder` - asc|desc (default: desc)
+## Categories
 
-**Response (200):**
+| Method and path | What it does | Answer |
+|---|---|---|
+| `GET /api/spending/categories` | The built-in ones, then the customer's own | 200, a list |
+| `POST /api/spending/categories` | Creates one. Body: `name`, and optional `description`, `icon`, `color` | 201, the category |
+| `PUT /api/spending/categories/{id}` | Changes one of the customer's own. Same body | 200, the category |
+| `DELETE /api/spending/categories/{id}?moveTo={id}` | Deletes one of the customer's own and moves its transactions, budgets and unconfirmed statement rows to `moveTo`, which is required | 204 |
+
 ```json
-{
-  "data": {
-    "transactions": [
-      {
-        "transactionId": "550e8400-e29b-41d4-a716-446655440002",
-        "amount": 45.99,
-        "currency": "USD",
-        "date": "2024-11-29",
-        "category": {
-          "name": "Food & Dining",
-          "icon": "🍔"
-        },
-        "merchant": "Starbucks"
-      }
-    ],
-    "pagination": {
-      "page": 1,
-      "pageSize": 20,
-      "totalItems": 150,
-      "totalPages": 8
-    }
-  }
-}
+{ "id": "…", "name": "Climbing", "description": null, "isSystemCategory": false, "icon": "fitness_center", "color": "olive" }
 ```
 
-### GET /api/v1/transactions/{id}
-Get single transaction
+- At most 50 of the customer's own. Names are unique without regard to capitals, also against the built-in ones.
+- `color`: `clay`, `steel`, `olive`, `mauve`, `teal`, `green` or `gray`. `icon`: the name of an icon that the app has.
 
-### PUT /api/v1/transactions/{id}
-Update transaction
+## Budgets
 
-### DELETE /api/v1/transactions/{id}
-Delete transaction
+| Method and path | What it does | Answer |
+|---|---|---|
+| `GET /api/budgets` | All periods. Filters: `activeOnly`, `categoryId`, `date` (budgets that cover this day) | 200, a list |
+| `POST /api/budgets` | Creates one | 201, the budget |
+| `PUT /api/budgets/{id}` | Changes it. Same body without `currency` | 200, the budget |
+| `PUT /api/budgets/{id}/paused` | Body: `{ "isPaused": true }` | 200, the budget |
+| `DELETE /api/budgets/{id}` | Deletes it | 204 |
 
-### GET /api/v1/categories
-Get all categories (user's + defaults)
-
-**Response (200):**
 ```json
+// POST /api/budgets
 {
-  "data": {
-    "categories": [
-      {
-        "id": "550e8400-e29b-41d4-a716-446655440001",
-        "name": "Food & Dining",
-        "icon": "🍔",
-        "color": "#FF6B6B",
-        "isDefault": true,
-        "isCustom": false
-      },
-      {
-        "id": "550e8400-e29b-41d4-a716-446655440003",
-        "name": "Vintage Vinyls",
-        "icon": "💿",
-        "color": "#4ECDC4",
-        "isDefault": false,
-        "isCustom": true
-      }
-    ]
-  }
+  "name": "Groceries",
+  "amount": 500,
+  "currency": "USD",
+  "period": "Monthly",
+  "startDate": "2026-12-01T00:00:00Z",
+  "categoryId": "5f0c…",
+  "alertLevels": [50, 75, 90]
 }
 ```
 
-### POST /api/v1/categories
-Create custom category
+- `period`: `Daily`, `Weekly`, `Monthly` or `Yearly`. There are no custom periods.
+- `categoryId`: `null` counts all spending.
+- `alertLevels`: one to five percentages. Without them, `warningThreshold` (80) is the only level.
 
-**Request:**
+The answer adds `id`, `endDate`, `currentSpent`, `remainingAmount`, `percentageUsed`, `warningThreshold` (the highest level), `isPaused`, `isExceeded` and `warningTriggered`.
+
+## Analytics
+
+| Method and path | What it does |
+|---|---|
+| `GET /api/analytics/summary?from=2026-12-01&to=2026-12-31` | Totals between two days, both included, up to ten years |
+| `GET /api/analytics/summary/monthly?year=2026&month=12` | Totals of one month. All zero without data |
+| `POST /api/analytics/rebuild` | Calculates the customer's monthly totals again. Also happens daily by itself |
+
 ```json
+// GET /api/analytics/summary
 {
-  "name": "Vintage Vinyls",
-  "icon": "💿",
-  "color": "#4ECDC4"
+  "current":  { "from": "2026-12-01", "to": "2026-12-31", "totalIncome": 3000, "totalExpense": 1250.4,
+                "spendingByCategory": { "5f0c…": 420.1 } },
+  "previous": { "from": "2026-11-01", "to": "2026-11-30", "…": "same fields" },
+  "dailySpending": [{ "date": "2026-12-03", "amount": 45.99 }]
 }
 ```
 
-### PUT /api/v1/categories/{id}
-Update custom category
+`dailySpending` leaves out days without spending. The monthly answer has `periodStart`, `periodEnd`, `totalIncome`, `totalExpense`, `netBalance`, `spendingByCategory` and `incomeByCategory`.
 
-### DELETE /api/v1/categories/{id}
-Delete custom category
+## Notifications
 
-## Budgets Module Endpoints
+| Method and path | What it does | Answer |
+|---|---|---|
+| `GET /api/notifications` | One page, with the same paging fields as transactions. Filters: `status`, `type`, `unreadOnly` | 200 |
+| `PUT /api/notifications/{id}/read` | Marks it as read | 204 |
+| `GET /api/notifications/preferences` | Which alerts the customer wants. Everything is on at first | 200 |
+| `PUT /api/notifications/preferences` | Body: `nearLimit`, `overLimit`, `defaultWarningPercent` (1 to 100) | 200 |
 
-### POST /api/v1/budgets
-Create budget
+`type`: `BudgetWarning` or `BudgetExceeded`. `status`: `Pending`, `Sent`, `Failed` (the email, it still shows in the app) or `Read`.
 
-**Request:**
+## Statement import
+
+| Method and path | What it does | Answer |
+|---|---|---|
+| `POST /api/statement-import/upload` | `multipart/form-data` with the PDF in `file`, up to 10 MB. Reading happens in the background | 201, the import |
+| `GET /api/statement-import` | All imports | 200, a list |
+| `GET /api/statement-import/{id}` | One import with its rows. Ask every few seconds while `status` is `Parsing` | 200 |
+| `PUT /api/statement-import/{id}/transactions` | Corrects rows before confirming | 200, the import |
+| `POST /api/statement-import/{id}/confirm` | Creates the transactions | 204 |
+| `POST /api/statement-import/{id}/cancel` | Drops the import | 204 |
+| `POST /api/statement-import/{id}/retry` | Reads it again after a failure, when `canRetry` is true | 200, the import |
+
 ```json
-{
-  "name": "Monthly Food Budget",
-  "amountLimit": 500.00,
-  "periodType": "monthly",
-  "startDate": "2024-11-01",
-  "endDate": "2024-11-30",
-  "categoryId": "550e8400-e29b-41d4-a716-446655440001"
-}
+// GET /api/statement-import/{id} while the AI reads
+{ "id": "…", "originalFileName": "december.pdf", "status": "Parsing",
+  "progress": { "transactionsFound": 18, "percent": 60 }, "parsedTransactions": [] }
 ```
 
-**Response (201):**
 ```json
-{
-  "data": {
-    "budgetId": "550e8400-e29b-41d4-a716-446655440004",
-    "name": "Monthly Food Budget",
-    "amountLimit": 500.00,
-    "periodType": "monthly",
-    "startDate": "2024-11-01",
-    "endDate": "2024-11-30",
-    "category": {
-      "name": "Food & Dining",
-      "icon": "🍔"
-    },
-    "currentSpend": 0,
-    "remaining": 500.00,
-    "percentageUsed": 0
-  }
-}
+// PUT /api/statement-import/{id}/transactions. Leave out what stays the same
+{ "updates": [{ "parsedTransactionId": "…", "newCategoryId": "…", "amount": 12.5, "isIncluded": false }] }
 ```
 
-### GET /api/v1/budgets
-Get all active budgets
-
-**Query Parameters:**
-- `active` - bool (default: true)
-- `periodType` - monthly|weekly|custom
-- `includeExpired` - bool (default: false)
-
-**Response (200):**
-```json
-{
-  "data": {
-    "budgets": [
-      {
-        "budgetId": "550e8400-e29b-41d4-a716-446655440004",
-        "name": "Monthly Food Budget",
-        "amountLimit": 500.00,
-        "currentSpend": 237.45,
-        "remaining": 262.55,
-        "percentageUsed": 47.49,
-        "status": "ok",
-        "daysRemaining": 5
-      }
-    ]
-  }
-}
-```
-
-### GET /api/v1/budgets/{id}
-Get budget details with transaction breakdown
-
-### PUT /api/v1/budgets/{id}
-Update budget
-
-### DELETE /api/v1/budgets/{id}
-Delete budget
-
-### GET /api/v1/budgets/{id}/status
-Get real-time budget status
-
-**Response (200):**
-```json
-{
-  "data": {
-    "budgetId": "550e8400-e29b-41d4-a716-446655440004",
-    "amountLimit": 500.00,
-    "currentSpend": 475.00,
-    "remaining": 25.00,
-    "percentageUsed": 95.00,
-    "status": "critical",
-    "projectedOverspend": 50.00,
-    "averageDailySpend": 15.83,
-    "lastTransaction": {
-      "amount": 45.99,
-      "date": "2024-11-29T10:30:00Z",
-      "merchant": "Whole Foods"
-    }
-  }
-}
-```
-
-## Analytics Module Endpoints
-
-### GET /api/v1/analytics/summary
-Get spending summary
-
-**Query Parameters:**
-- `period` - daily|weekly|monthly|yearly
-- `startDate` - ISO date
-- `endDate` - ISO date
-
-**Response (200):**
-```json
-{
-  "data": {
-    "period": "monthly",
-    "startDate": "2024-11-01",
-    "endDate": "2024-11-30",
-    "totalSpend": 2456.78,
-    "transactionCount": 67,
-    "averageTransaction": 36.67,
-    "comparisonToPrevious": {
-      "amount": -234.50,
-      "percentage": -8.71
-    },
-    "byCategory": [
-      {
-        "category": "Food & Dining",
-        "amount": 654.32,
-        "percentage": 26.6,
-        "transactionCount": 23
-      },
-      {
-        "category": "Transportation",
-        "amount": 432.10,
-        "percentage": 17.6,
-        "transactionCount": 12
-      }
-    ]
-  }
-}
-```
-
-### GET /api/v1/analytics/trends
-Get spending trends
-
-**Query Parameters:**
-- `period` - 7d|30d|90d|1y
-- `groupBy` - day|week|month
-
-**Response (200):**
-```json
-{
-  "data": {
-    "period": "30d",
-    "dataPoints": [
-      {
-        "date": "2024-11-01",
-        "amount": 125.50,
-        "transactionCount": 3
-      },
-      {
-        "date": "2024-11-02",
-        "amount": 89.20,
-        "transactionCount": 2
-      }
-    ],
-    "trendLine": "decreasing",
-    "averageDaily": 81.89,
-    "peakDay": {
-      "date": "2024-11-15",
-      "amount": 345.67
-    }
-  }
-}
-```
-
-### GET /api/v1/analytics/insights
-Get AI-powered insights (future)
-
-### GET /api/v1/analytics/export
-Export data as CSV/PDF
-
-**Query Parameters:**
-- `format` - csv|pdf|json
-- `startDate` - ISO date
-- `endDate` - ISO date
-
-## Statement Import Module Endpoints
-
-### POST /api/statement-import/upload
-Upload a PDF bank statement for AI-powered parsing
-
-**Request:** `multipart/form-data`
-- `file` - PDF file (max 10MB, must be `.pdf` extension)
-
-**Response (201):**
-```json
-{
-  "id": "550e8400-e29b-41d4-a716-446655440010",
-  "originalFileName": "chase-november-2025.pdf",
-  "uploadedAt": "2025-11-30T12:00:00Z",
-  "status": "PendingReview",
-  "errorMessage": null,
-  "parsedTransactions": [
-    {
-      "id": "550e8400-e29b-41d4-a716-446655440011",
-      "date": "2025-11-15T00:00:00Z",
-      "description": "Starbucks Coffee",
-      "amount": 5.75,
-      "currency": "USD",
-      "suggestedCategoryId": "550e8400-e29b-41d4-a716-446655440001",
-      "confirmedCategoryId": null,
-      "effectiveCategoryId": "550e8400-e29b-41d4-a716-446655440001",
-      "originalText": "STARBUCKS #12345 11/15"
-    }
-  ]
-}
-```
-
-**Errors:**
-- `400` - No file provided, not a PDF, or exceeds 10MB
-- `422` - PDF extraction or AI parsing failed
-
-**Notes:** The upload triggers an AI parsing pipeline: PDF text extraction (PdfPig) → OpenAI GPT-4o-mini categorization → PendingReview status. The `Location` header points to the GET endpoint for the created import.
-
-### GET /api/statement-import/{id}
-Get a specific statement import with parsed transactions
-
-**Response (200):**
-```json
-{
-  "id": "550e8400-e29b-41d4-a716-446655440010",
-  "originalFileName": "chase-november-2025.pdf",
-  "uploadedAt": "2025-11-30T12:00:00Z",
-  "status": "PendingReview",
-  "errorMessage": null,
-  "parsedTransactions": [...]
-}
-```
-
-**Errors:**
-- `404` - Import not found
-- `403` - Not the owner of this import
-
-### GET /api/statement-import
-List all statement imports for the authenticated user
-
-**Response (200):**
-```json
-[
-  {
-    "id": "550e8400-e29b-41d4-a716-446655440010",
-    "originalFileName": "chase-november-2025.pdf",
-    "uploadedAt": "2025-11-30T12:00:00Z",
-    "status": "PendingReview",
-    "transactionCount": 15
-  },
-  {
-    "id": "550e8400-e29b-41d4-a716-446655440012",
-    "originalFileName": "bofa-october-2025.pdf",
-    "uploadedAt": "2025-10-30T12:00:00Z",
-    "status": "Confirmed",
-    "transactionCount": 23
-  }
-]
-```
-
-### PUT /api/statement-import/{id}/transactions
-Update categories for parsed transactions before confirming
-
-**Request:**
-```json
-{
-  "updates": [
-    {
-      "parsedTransactionId": "550e8400-e29b-41d4-a716-446655440011",
-      "newCategoryId": "550e8400-e29b-41d4-a716-446655440003"
-    }
-  ]
-}
-```
-
-**Response (200):** Returns the updated `StatementUploadDto` (same shape as GET).
-
-**Errors:**
-- `404` - Import or transaction not found
-- `409` - Import is not in PendingReview status
-
-### POST /api/statement-import/{id}/confirm
-Confirm the import and create transactions in the Spending module
-
-**Response (204):** No Content
-
-**Behavior:** Creates one transaction per parsed transaction in the Spending module using the effective category (confirmed or AI-suggested). Raises `StatementImportConfirmedEvent`. Status transitions to `Confirmed`.
-
-**Errors:**
-- `404` - Import not found
-- `409` - Import is not in PendingReview status
-- `422` - Transaction creation failed
-
-### POST /api/statement-import/{id}/cancel
-Cancel the import
-
-**Response (204):** No Content
-
-**Behavior:** Status transitions to `Cancelled`. No transactions are created.
-
-**Errors:**
-- `404` - Import not found
-- `409` - Import is not in a cancellable status
-
-## Webhook Endpoints
-
-### POST /api/webhooks/auth0
-Auth0 user events webhook
-
-### POST /api/webhooks/bank-sync
-Bank transaction sync webhook (note: Statement Import module now provides PDF-based import functionality)
-
-## Rate Limiting
-
-### Limits
-- Anonymous: 10 requests/minute
-- Authenticated: 100 requests/minute
-- Premium: 1000 requests/minute
-
-### Headers
-```
-X-RateLimit-Limit: 100
-X-RateLimit-Remaining: 95
-X-RateLimit-Reset: 1701259200
-```
-
-## Pagination
-
-### Request
-```
-GET /api/v1/transactions?page=2&pageSize=20
-```
-
-### Response Headers
-```
-X-Pagination-Current-Page: 2
-X-Pagination-Page-Size: 20
-X-Pagination-Total-Count: 150
-X-Pagination-Total-Pages: 8
-Link: </api/v1/transactions?page=3&pageSize=20>; rel="next",
-      </api/v1/transactions?page=1&pageSize=20>; rel="prev",
-      </api/v1/transactions?page=1&pageSize=20>; rel="first",
-      </api/v1/transactions?page=8&pageSize=20>; rel="last"
-```
-
-## Filtering & Sorting
-
-### Filtering Syntax
-```
-GET /api/v1/transactions?filter[amount][gte]=100&filter[amount][lte]=500
-GET /api/v1/transactions?filter[category]=food,transport
-GET /api/v1/transactions?filter[date][between]=2024-11-01,2024-11-30
-```
-
-### Sorting Syntax
-```
-GET /api/v1/transactions?sort=-date,amount  // Sort by date DESC, then amount ASC
-```
-
-## Field Selection
-
-### Sparse Fieldsets
-```
-GET /api/v1/transactions?fields=amount,date,category
-```
-
-### Including Relations
-```
-GET /api/v1/transactions?include=category,tags
-```
-
-## Batch Operations
-
-### POST /api/v1/transactions/batch
-Create multiple transactions
-
-**Request:**
-```json
-{
-  "transactions": [
-    {
-      "amount": 45.99,
-      "categoryId": "550e8400-e29b-41d4-a716-446655440001",
-      "date": "2024-11-29"
-    },
-    {
-      "amount": 12.50,
-      "categoryId": "550e8400-e29b-41d4-a716-446655440002",
-      "date": "2024-11-29"
-    }
-  ]
-}
-```
-
-**Response (207 Multi-Status):**
-```json
-{
-  "data": {
-    "succeeded": 2,
-    "failed": 0,
-    "results": [
-      {
-        "status": 201,
-        "transactionId": "550e8400-e29b-41d4-a716-446655440005"
-      },
-      {
-        "status": 201,
-        "transactionId": "550e8400-e29b-41d4-a716-446655440006"
-      }
-    ]
-  }
-}
-```
-
-## WebSocket Events (Future)
-
-### Connection
-```javascript
-const ws = new WebSocket('wss://api.spendbear.com/ws');
-ws.send(JSON.stringify({
-  type: 'auth',
-  token: 'Bearer {jwt_token}'
-}));
-```
-
-### Events
-```javascript
-// Budget threshold reached
-{
-  "type": "budget.threshold",
-  "data": {
-    "budgetId": "550e8400-e29b-41d4-a716-446655440004",
-    "percentage": 90,
-    "remaining": 50.00
-  }
-}
-
-// Transaction created
-{
-  "type": "transaction.created",
-  "data": {
-    "transactionId": "550e8400-e29b-41d4-a716-446655440007",
-    "amount": 25.00
-  }
-}
-```
-
-## API Testing
-
-### Health Check
-`GET /health`
-- Returns: `{ "status": "healthy", "timestamp": "2026-02-06T..." }` while the process runs
-
-`GET /health/ready`
-- 200 when the database can be reached, otherwise 503
-
-`GET /health/events`
-- 200 when no event failed or is stuck, otherwise 503
-
-### OpenAPI/Swagger (Scalar)
-- UI: `http://localhost:5109/scalar`
-- JSON: `http://localhost:5109/openapi/v1.json`
-
-## SDK Support (Future)
-
-### JavaScript/TypeScript
-```typescript
-import { SpendBearClient } from '@spendbear/sdk';
-
-const client = new SpendBearClient({
-  apiKey: 'your_api_key',
-  version: 'v1'
-});
-
-const transaction = await client.transactions.create({
-  amount: 45.99,
-  categoryId: 'food_dining'
-});
-```
-
-### .NET
-```csharp
-var client = new SpendBearClient(apiKey);
-var transaction = await client.Transactions.CreateAsync(new {
-  Amount = 45.99m,
-  CategoryId = Guid.Parse("...")
-});
-```
-
-## Deprecation Policy
-
-- Deprecation notice: 3 months minimum
-- Sunset period: 6 months
-- Deprecation header: `X-API-Deprecated: true`
-- Sunset header: `X-API-Sunset: 2025-06-01`
-
-## Security Headers
-
-```
-X-Content-Type-Options: nosniff
-X-Frame-Options: DENY
-X-XSS-Protection: 1; mode=block
-Strict-Transport-Security: max-age=31536000; includeSubDomains
-Content-Security-Policy: default-src 'self'
-```
-
-## CORS Configuration
-
-```
-Access-Control-Allow-Origin: https://spendbear.com
-Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS
-Access-Control-Allow-Headers: Content-Type, Authorization
-Access-Control-Max-Age: 86400
-```
+- `status`: `Uploading`, `Parsing`, `PendingReview`, `Confirmed`, `Failed` or `Cancelled`.
+- `percent` is an estimate: how far into the statement the latest transaction is.
+- Rows can have `needsCheck` and `possibleDuplicate`, the transaction that they look like.
+
+## Health and errors
+
+| Method and path | What it does |
+|---|---|
+| `GET /health` | The API runs |
+| `GET /health/ready` | The database answers too. Deployments wait for this |
+| `GET /health/events` | 503 when an event failed for good or is stuck |
+| `POST /api/client-errors` | The app reports errors in the browser here. Needs sign-in |

@@ -6,6 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { createBudgetSchema, type CreateBudgetInput } from '@/lib/api/schemas';
 import { useCreateBudget, useUpdateBudget } from '@/lib/hooks/use-budgets';
 import { useCategories } from '@/lib/hooks/use-categories';
+import { todayForInput } from '@/lib/dates';
 import Button from '@/components/ui/Button';
 import Dialog from '@/components/ui/Dialog';
 import Field from '@/components/ui/Field';
@@ -40,7 +41,7 @@ export default function BudgetFormDialog({
       amount: 0,
       currency: 'USD',
       period: 'Monthly' as const,
-      startDate: new Date().toISOString().slice(0, 10),
+      startDate: todayForInput(),
       categoryId: null,
       warningThreshold: 80,
     },
@@ -63,7 +64,7 @@ export default function BudgetFormDialog({
         amount: 0,
         currency: 'USD',
         period: 'Monthly' as const,
-        startDate: new Date().toISOString().slice(0, 10),
+        startDate: todayForInput(),
         categoryId: null,
         warningThreshold: 80,
       });

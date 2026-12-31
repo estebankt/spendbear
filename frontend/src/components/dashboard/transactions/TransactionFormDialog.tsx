@@ -6,6 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { createTransactionSchema, type CreateTransactionInput } from '@/lib/api/schemas';
 import { useCreateTransaction, useUpdateTransaction } from '@/lib/hooks/use-transactions';
 import { useCategories } from '@/lib/hooks/use-categories';
+import { fromInputDateTime, nowForInput, toInputDateTime } from '@/lib/dates';
 import Button from '@/components/ui/Button';
 import Dialog from '@/components/ui/Dialog';
 import Field from '@/components/ui/Field';
@@ -61,7 +62,7 @@ export default function TransactionFormDialog({
       resetRef.current({
         amount: transaction.amount,
         currency: transaction.currency,
-        date: transaction.date.slice(0, 16),
+        date: toInputDateTime(transaction.date),
         description: transaction.description,
         categoryId: transaction.categoryId,
         type: transaction.type as 'Income' | 'Expense',
@@ -69,17 +70,16 @@ export default function TransactionFormDialog({
     } else {
       resetRef.current({
         ...EMPTY_DEFAULTS,
-        date: new Date().toISOString().slice(0, 16),
+        date: nowForInput(),
       });
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, transaction]);
 
   const onSubmit = (data: CreateTransactionInput) => {
-    // Ensure date is in ISO format
     const payload = {
       ...data,
-      date: new Date(data.date).toISOString(),
+      date: fromInputDateTime(data.date),
     };
 
     if (isEditing) {

@@ -1,5 +1,6 @@
 'use client';
 
+import { AnimatePresence } from 'motion/react';
 import { useState } from 'react';
 import { LedgerRow } from '@/components/ledger/LedgerTable';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -22,6 +23,7 @@ export default function TransactionRow({ transaction, onEdit }: TransactionRowPr
     <LedgerRow
       transaction={transaction}
       showTime
+      animated
       actions={
         <>
           <IconButton icon="edit" label={`Edit ${transaction.merchant}`} onClick={() => onEdit?.(transaction)} />
@@ -30,15 +32,17 @@ export default function TransactionRow({ transaction, onEdit }: TransactionRowPr
             label={`Delete ${transaction.merchant}`}
             onClick={() => setIsDeleting(true)}
           />
-          {isDeleting && (
-            <ConfirmDialog
-              title="Delete this transaction?"
-              description={`${transaction.merchant}, ${formatCurrency(transaction.amount)}. Totals and budgets are updated too.`}
-              busy={deleteMutation.isPending}
-              onConfirm={() => deleteMutation.mutate(transaction.id, { onSuccess: () => setIsDeleting(false) })}
-              onClose={() => setIsDeleting(false)}
-            />
-          )}
+          <AnimatePresence>
+            {isDeleting && (
+              <ConfirmDialog
+                title="Delete this transaction?"
+                description={`${transaction.merchant}, ${formatCurrency(transaction.amount)}. Totals and budgets are updated too.`}
+                busy={deleteMutation.isPending}
+                onConfirm={() => deleteMutation.mutate(transaction.id, { onSuccess: () => setIsDeleting(false) })}
+                onClose={() => setIsDeleting(false)}
+              />
+            )}
+          </AnimatePresence>
         </>
       }
     />

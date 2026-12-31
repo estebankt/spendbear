@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Auth0Provider } from "@auth0/nextjs-auth0/client";
 import { Toaster } from "sonner";
+import MotionProvider from "@/lib/providers/MotionProvider";
 import QueryProvider from "@/lib/providers/QueryProvider";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { icons, mono, sans } from "./fonts";
@@ -25,7 +26,7 @@ export default function RootLayout({
       <body className="font-sans antialiased">
         <Auth0Provider>
           <QueryProvider>
-            {children}
+            <MotionProvider>{children}</MotionProvider>
           </QueryProvider>
           <Toaster
             theme="system"

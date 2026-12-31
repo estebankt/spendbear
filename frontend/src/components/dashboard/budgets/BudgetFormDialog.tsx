@@ -1,5 +1,6 @@
 'use client';
 
+import { AnimatePresence } from 'motion/react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { createBudgetSchema, type CreateBudgetInput } from '@/lib/api/schemas';
@@ -22,13 +23,18 @@ export default function BudgetFormDialog({ open, onOpenChange, budget }: BudgetF
   // Mounted only while open, so each time starts with the right values. Don't use react-hook-form's
   // `reset` for that: with React's compiler on, the form then ignores what the customer types.
   const { data: preferences } = useAlertPreferences();
-  return open ? (
-    <BudgetForm
-      budget={budget}
-      defaultWarning={preferences?.defaultWarningPercent ?? 80}
-      onClose={() => onOpenChange(false)}
-    />
-  ) : null;
+  return (
+    <AnimatePresence>
+      {open && (
+        <BudgetForm
+          key={budget?.id ?? 'new'}
+          budget={budget}
+          defaultWarning={preferences?.defaultWarningPercent ?? 80}
+          onClose={() => onOpenChange(false)}
+        />
+      )}
+    </AnimatePresence>
+  );
 }
 
 interface BudgetFormProps {

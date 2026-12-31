@@ -1,5 +1,7 @@
 'use client';
 
+import { AnimatePresence } from 'motion/react';
+import * as m from 'motion/react-m';
 import { useCallback, useRef, useState } from 'react';
 import { DayPicker } from 'react-day-picker';
 import { formatRange, rangePresets, type DateRange } from '@/lib/dates';
@@ -67,7 +69,9 @@ export default function DateRangePicker({ value, onChange, allLabel, className }
         <span className="sr-only">Dates:</span>
         {preset?.label ?? (value ? formatRange(value) : allLabel)}
       </button>
-      {isOpen && <Panel value={value} onChoose={choose} allLabel={allLabel} activeLabel={value ? preset?.label : allLabel} />}
+      <AnimatePresence>
+        {isOpen && <Panel value={value} onChoose={choose} allLabel={allLabel} activeLabel={value ? preset?.label : allLabel} />}
+      </AnimatePresence>
     </div>
   );
 }
@@ -87,7 +91,10 @@ function Panel({ value, onChoose, allLabel, activeLabel }: PanelProps) {
   const choices = [...(allLabel ? [{ label: allLabel, range: null }] : []), ...rangePresets().map((range) => ({ label: range.label, range }))];
 
   return (
-    <div
+    <m.div
+      initial={{ opacity: 0, y: -4 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -4 }}
       role="dialog"
       aria-label="Choose dates"
       className="fixed inset-x-4 top-16 z-40 max-h-[calc(100dvh-9rem)] overflow-auto rounded-card border border-control bg-surface md:absolute md:inset-x-auto md:right-0 md:top-full md:mt-1 md:flex md:max-h-none"
@@ -147,6 +154,6 @@ function Panel({ value, onChoose, allLabel, activeLabel }: PanelProps) {
           </Button>
         </div>
       </form>
-    </div>
+    </m.div>
   );
 }

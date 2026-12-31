@@ -94,7 +94,14 @@ Light and dark follow the device, or the choice under Settings (`data-theme` on 
 
 ## 5. Motion
 
-Colour changes take 120ms and meter widths 240ms. Nothing animates on page load. With `prefers-reduced-motion: reduce`, all transitions and animations are off, including the skeleton pulse.
+Motion shows what changed. It never makes anybody wait, and nothing bounces.
+
+- Colour changes take 120ms, in CSS. Everything else takes 180ms, set once in `MotionProvider`. Don't pass a `transition` of your own.
+- We use `motion` (the successor of Framer Motion) through `motion/react-m`, which keeps the download small.
+- **Pages** fade in. **Dialogs** and dropdowns fade and move by 4 to 8px. Render them inside an `AnimatePresence`, or they disappear without fading out.
+- **Rows** fade when one is added or removed. Changing a filter or page replaces the list without motion.
+- **Bars** grow when they appear, on load too. Figures never count up: a number on screen is always the real one.
+- With `prefers-reduced-motion: reduce`, all of it is off, including the skeleton pulse.
 
 ## 6. Copy
 

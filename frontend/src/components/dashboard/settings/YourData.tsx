@@ -1,5 +1,6 @@
 'use client';
 
+import { AnimatePresence } from 'motion/react';
 import { useState } from 'react';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
@@ -28,7 +29,7 @@ export default function YourData() {
           </Button>
         </SettingRow>
       </ul>
-      {isDeleting && <DeleteAccountDialog onClose={() => setIsDeleting(false)} />}
+      <AnimatePresence>{isDeleting && <DeleteAccountDialog onClose={() => setIsDeleting(false)} />}</AnimatePresence>
     </Card>
   );
 }

@@ -1,3 +1,4 @@
+import { AnimatePresence } from 'motion/react';
 import Card from '@/components/ui/Card';
 import StateMessage from '@/components/ui/StateMessage';
 import { CategoryBudget } from '@/lib/types';
@@ -30,9 +31,11 @@ export default function CategoryBudgetList({ budgets, onEdit }: CategoryBudgetLi
   return (
     <Card title="All budgets" description={`${over} over, ${near} near limit`}>
       <div className="divide-y">
-        {sortedBudgets.map((budget) => (
-          <CategoryBudgetItem key={budget.id} budget={budget} onEdit={onEdit} />
-        ))}
+        <AnimatePresence initial={false}>
+          {sortedBudgets.map((budget) => (
+            <CategoryBudgetItem key={budget.id} budget={budget} onEdit={onEdit} />
+          ))}
+        </AnimatePresence>
       </div>
     </Card>
   );

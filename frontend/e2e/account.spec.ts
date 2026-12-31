@@ -37,6 +37,11 @@ test('every page loads, and an unknown address has its own page', async ({ page,
     await page.waitForLoadState('networkidle');
     await expect(page.getByText('could not be loaded')).toHaveCount(0);
   }
+  for (const name of ['Privacy', 'Terms']) {
+    await page.goto('/home');
+    await page.getByRole('contentinfo').getByRole('link', { name }).click();
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  }
   await page.goto('/no-such-page');
   await expect(page.getByText('This page does not exist')).toBeVisible();
 });

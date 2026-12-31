@@ -2,8 +2,19 @@ import Link from 'next/link';
 import Logo from '@/components/ui/Logo';
 import Footer from './Footer';
 
-/** Shown on both pages. Must be a mailbox that somebody reads. */
-export const CONTACT_EMAIL = '[contact email]';
+/** Must be a mailbox that somebody reads. */
+const CONTACT_EMAIL = 'iamguillen@gmail.com';
+
+/** The last section of both pages */
+export const CONTACT = {
+  title: 'Contact',
+  paragraphs: [
+    <>
+      SpendBear is run by Mario Guillen. For questions, write to{' '}
+      <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium text-accent hover:underline">{CONTACT_EMAIL}</a>.
+    </>,
+  ],
+};
 
 interface LegalPageProps {
   title: string;

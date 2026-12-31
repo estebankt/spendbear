@@ -5,6 +5,7 @@ import { useBudgets } from '@/lib/hooks/use-budgets';
 import { useCategories } from '@/lib/hooks/use-categories';
 import { useMonthlyAnalytics } from '@/lib/hooks/use-analytics';
 import { mapBudget } from '@/lib/api/mappers';
+import { budgetDateForMonth } from '@/lib/dates';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import Icon from '@/components/ui/Icon';
@@ -32,7 +33,10 @@ export default function BudgetsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editingBudget, setEditingBudget] = useState<ApiBudget | null>(null);
 
-  const { data: budgetsData = [], isLoading, isError } = useBudgets({ activeOnly: true });
+  const { data: budgetsData = [], isLoading, isError } = useBudgets({
+    activeOnly: true,
+    date: budgetDateForMonth(year, month),
+  });
   const { data: categories = [] } = useCategories();
   const { data: analyticsData } = useMonthlyAnalytics(year, month);
 
@@ -44,10 +48,9 @@ export default function BudgetsPage() {
   const totalSpent = mappedBudgets.reduce((sum, b) => sum + b.spent, 0);
   const leftToSpend = totalBudgeted - totalSpent;
 
-  const today = new Date();
-  const currentDay = today.getDate();
+  const isCurrentMonth = year === now.getFullYear() && month === now.getMonth() + 1;
   const daysInMonth = new Date(year, month, 0).getDate();
-  const daysRemaining = daysInMonth - currentDay;
+  const daysRemaining = isCurrentMonth ? daysInMonth - now.getDate() : 0;
 
   const currentMonthLabel = `${MONTH_NAMES[month - 1]} ${year}`;
 
@@ -69,7 +72,7 @@ export default function BudgetsPage() {
   return (
     <div className="mx-auto max-w-7xl">
       <PageHeader title="Budgets">
-        <MonthStepper label={currentMonthLabel} onPrev={handlePrevMonth} onNext={handleNextMonth} />
+        <MonthStepper label={currentMonthLabel} onPrev={handlePrevMonth} onNext={isCurrentMonth ? undefined : handleNextMonth} />
         <Button size="sm" onClick={() => { setEditingBudget(null); setFormOpen(true); }}>
           <Icon name="add" />
           Add budget

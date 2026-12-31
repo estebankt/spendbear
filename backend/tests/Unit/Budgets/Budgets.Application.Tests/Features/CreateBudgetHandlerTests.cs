@@ -1,3 +1,4 @@
+using Budgets.Application.Services;
 using Budgets.Application.Features.Budgets.CreateBudget;
 using Budgets.Domain.Entities;
 using Budgets.Domain.Enums;
@@ -19,7 +20,10 @@ public class CreateBudgetHandlerTests
     {
         _mockRepository = new Mock<IBudgetRepository>();
         _mockUnitOfWork = new Mock<IBudgetsUnitOfWork>();
-        _handler = new CreateBudgetHandler(_mockRepository.Object, _mockUnitOfWork.Object);
+        _handler = new CreateBudgetHandler(
+            _mockRepository.Object,
+            new BudgetSpendingCalculator(new Mock<ITransactionReadService>().Object, TimeProvider.System),
+            _mockUnitOfWork.Object);
     }
 
     [Fact]

@@ -157,24 +157,24 @@ public class BudgetTests
         result.IsSuccess.Should().BeTrue();
         var expectedEndDate = period switch
         {
-            BudgetPeriod.Daily => startDate.AddDays(1).AddSeconds(-1),
-            BudgetPeriod.Weekly => startDate.AddDays(7).AddSeconds(-1),
-            BudgetPeriod.Monthly => startDate.AddMonths(1).AddSeconds(-1),
-            BudgetPeriod.Yearly => startDate.AddYears(1).AddSeconds(-1),
+            BudgetPeriod.Daily => startDate.AddDays(1).AddMicroseconds(-1),
+            BudgetPeriod.Weekly => startDate.AddDays(7).AddMicroseconds(-1),
+            BudgetPeriod.Monthly => startDate.AddMonths(1).AddMicroseconds(-1),
+            BudgetPeriod.Yearly => startDate.AddYears(1).AddMicroseconds(-1),
             _ => throw new ArgumentException()
         };
         result.Value.EndDate.Should().Be(expectedEndDate);
     }
 
     [Fact]
-    public void RecordTransaction_ShouldUpdateCurrentSpent()
+    public void UpdateSpent_ShouldUpdateCurrentSpent()
     {
         // Arrange
         var budget = Budget.Create("Budget", 1000m, "USD", BudgetPeriod.Monthly, DateTime.UtcNow, Guid.NewGuid()).Value;
         budget.ClearDomainEvents();
 
         // Act
-        budget.RecordTransaction(150m);
+        budget.UpdateSpent(150m, DateTime.UtcNow);
 
         // Assert
         budget.CurrentSpent.Should().Be(150m);
@@ -183,14 +183,14 @@ public class BudgetTests
     }
 
     [Fact]
-    public void RecordTransaction_WhenReachingThreshold_ShouldRaiseWarningEvent()
+    public void UpdateSpent_WhenReachingThreshold_ShouldRaiseWarningEvent()
     {
         // Arrange
         var budget = Budget.Create("Budget", 1000m, "USD", BudgetPeriod.Monthly, DateTime.UtcNow, Guid.NewGuid(), null, 80m).Value;
         budget.ClearDomainEvents();
 
         // Act
-        budget.RecordTransaction(800m); // 80% of budget
+        budget.UpdateSpent(800m, DateTime.UtcNow); // 80% of budget
 
         // Assert
         budget.WarningTriggered.Should().BeTrue();
@@ -203,14 +203,14 @@ public class BudgetTests
     }
 
     [Fact]
-    public void RecordTransaction_WhenExceedingBudget_ShouldRaiseExceededEvent()
+    public void UpdateSpent_WhenExceedingBudget_ShouldRaiseExceededEvent()
     {
         // Arrange
         var budget = Budget.Create("Budget", 1000m, "USD", BudgetPeriod.Monthly, DateTime.UtcNow, Guid.NewGuid()).Value;
         budget.ClearDomainEvents();
 
         // Act
-        budget.RecordTransaction(1100m); // Exceeds budget by 100
+        budget.UpdateSpent(1100m, DateTime.UtcNow); // Exceeds budget by 100
 
         // Assert
         budget.IsExceeded.Should().BeTrue();
@@ -222,22 +222,6 @@ public class BudgetTests
         exceededEvent.BudgetId.Should().Be(budget.Id);
         exceededEvent.CurrentSpent.Should().Be(1100m);
         exceededEvent.ExceededBy.Should().Be(100m);
-    }
-
-    [Fact]
-    public void RecordTransaction_MultipleTransactions_ShouldAccumulate()
-    {
-        // Arrange
-        var budget = Budget.Create("Budget", 1000m, "USD", BudgetPeriod.Monthly, DateTime.UtcNow, Guid.NewGuid()).Value;
-
-        // Act
-        budget.RecordTransaction(100m);
-        budget.RecordTransaction(200m);
-        budget.RecordTransaction(300m);
-
-        // Assert
-        budget.CurrentSpent.Should().Be(600m);
-        budget.PercentageUsed.Should().BeApproximately(60m, 0.01m);
     }
 
     [Fact]
@@ -272,7 +256,7 @@ public class BudgetTests
     {
         // Arrange
         var budget = Budget.Create("Budget", 1000m, "USD", BudgetPeriod.Monthly, DateTime.UtcNow, Guid.NewGuid()).Value;
-        budget.RecordTransaction(1100m); // Exceeds budget
+        budget.UpdateSpent(1100m, DateTime.UtcNow); // Exceeds budget
         budget.ClearDomainEvents();
 
         // Act
@@ -282,24 +266,6 @@ public class BudgetTests
         budget.IsExceeded.Should().BeFalse(); // Now within budget
         budget.CurrentSpent.Should().Be(1100m);
         budget.Amount.Should().Be(1500m);
-    }
-
-    [Fact]
-    public void ResetForNewPeriod_ShouldResetSpendingAndFlags()
-    {
-        // Arrange
-        var budget = Budget.Create("Budget", 1000m, "USD", BudgetPeriod.Monthly, DateTime.UtcNow, Guid.NewGuid()).Value;
-        budget.RecordTransaction(1100m); // Exceeds budget
-        var newStartDate = DateTime.UtcNow.AddMonths(1);
-
-        // Act
-        budget.ResetForNewPeriod(newStartDate);
-
-        // Assert
-        budget.CurrentSpent.Should().Be(0);
-        budget.IsExceeded.Should().BeFalse();
-        budget.WarningTriggered.Should().BeFalse();
-        budget.StartDate.Should().Be(newStartDate);
     }
 
     [Fact]
@@ -337,10 +303,103 @@ public class BudgetTests
     {
         // Arrange
         var budget = Budget.Create("Budget", 1000m, "USD", BudgetPeriod.Monthly, DateTime.UtcNow, Guid.NewGuid()).Value;
-        budget.RecordTransaction(250m);
+        budget.UpdateSpent(250m, DateTime.UtcNow);
 
         // Act & Assert
         budget.RemainingAmount.Should().Be(750m);
         budget.PercentageUsed.Should().BeApproximately(25m, 0.01m);
+    }
+
+    private static readonly DateTime Dec1 = new(2025, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+
+    private static Budget December(decimal amount = 100m) =>
+        Budget.Create("Budget", amount, "USD", BudgetPeriod.Monthly, Dec1, Guid.NewGuid()).Value;
+
+    [Fact]
+    public void UpdateSpent_WithTheSameTotalAgain_ShouldNotAlertTwice()
+    {
+        var budget = December();
+        var now = Dec1.AddDays(5);
+        budget.UpdateSpent(150m, now);
+        budget.ClearDomainEvents();
+
+        budget.UpdateSpent(150m, now);
+
+        budget.CurrentSpent.Should().Be(150m);
+        budget.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void UpdateSpent_WhenSpendingDropsAndRisesAgain_ShouldAlertAgain()
+    {
+        var budget = December();
+        var now = Dec1.AddDays(5);
+        budget.UpdateSpent(150m, now);
+        budget.UpdateSpent(20m, now);
+        budget.IsExceeded.Should().BeFalse();
+        budget.WarningTriggered.Should().BeFalse();
+        budget.ClearDomainEvents();
+
+        budget.UpdateSpent(150m, now);
+
+        budget.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<BudgetExceededEvent>();
+    }
+
+    [Fact]
+    public void UpdateSpent_AfterThePeriodEnded_ShouldNotAlert()
+    {
+        var budget = December();
+        budget.ClearDomainEvents();
+
+        budget.UpdateSpent(150m, new DateTime(2026, 1, 5, 0, 0, 0, DateTimeKind.Utc));
+
+        budget.IsExceeded.Should().BeTrue();
+        budget.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Renew_ShouldCreateNextPeriodAndKeepThisOne()
+    {
+        var budget = December();
+        budget.UpdateSpent(150m, Dec1.AddDays(5));
+
+        var next = budget.Renew().Value;
+
+        next.Id.Should().NotBe(budget.Id);
+        next.SeriesId.Should().Be(budget.SeriesId);
+        next.StartDate.Should().Be(Dec1.AddMonths(1));
+        next.EndDate.Should().Be(Dec1.AddMonths(2).AddMicroseconds(-1));
+        next.CurrentSpent.Should().Be(0);
+        next.IsExceeded.Should().BeFalse();
+        next.IsLatestPeriod.Should().BeTrue();
+
+        budget.CurrentSpent.Should().Be(150m);
+        budget.IsLatestPeriod.Should().BeFalse();
+        budget.Renew().IsFailure.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Renew_StartingOnThe31st_ShouldReturnToThe31stAfterFebruary()
+    {
+        var jan31 = new DateTime(2026, 1, 31, 0, 0, 0, DateTimeKind.Utc);
+        var january = Budget.Create("Budget", 100m, "USD", BudgetPeriod.Monthly, jan31, Guid.NewGuid()).Value;
+
+        var february = january.Renew().Value;
+        var march = february.Renew().Value;
+
+        february.StartDate.Should().Be(new DateTime(2026, 2, 28, 0, 0, 0, DateTimeKind.Utc));
+        march.StartDate.Should().Be(new DateTime(2026, 3, 31, 0, 0, 0, DateTimeKind.Utc));
+        february.EndDate.Should().Be(march.StartDate.AddMicroseconds(-1));
+    }
+
+    [Fact]
+    public void Update_WithInvalidAmount_ShouldFailAndChangeNothing()
+    {
+        var budget = December();
+
+        var result = budget.Update("Budget", 0m, BudgetPeriod.Monthly, Dec1, null, 80m);
+
+        result.IsFailure.Should().BeTrue();
+        budget.Amount.Should().Be(100m);
     }
 }

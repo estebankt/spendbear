@@ -1,3 +1,4 @@
+using Budgets.Application.Services;
 using Budgets.Application.Abstractions;
 using Budgets.Application.Features.Budgets.DTOs;
 using Budgets.Domain.Repositories;
@@ -8,18 +9,32 @@ namespace Budgets.Application.Features.Budgets.UpdateBudget;
 public sealed class UpdateBudgetHandler
 {
     private readonly IBudgetRepository _budgetRepository;
+    private readonly BudgetSpendingCalculator _calculator;
     private readonly IBudgetsUnitOfWork _unitOfWork;
+    private readonly TimeProvider _timeProvider;
 
-    public UpdateBudgetHandler(IBudgetRepository budgetRepository, IBudgetsUnitOfWork unitOfWork)
+    public UpdateBudgetHandler(
+        IBudgetRepository budgetRepository,
+        BudgetSpendingCalculator calculator,
+        IBudgetsUnitOfWork unitOfWork,
+        TimeProvider timeProvider)
     {
         _budgetRepository = budgetRepository;
+        _calculator = calculator;
         _unitOfWork = unitOfWork;
+        _timeProvider = timeProvider;
     }
 
-    public async Task<Result<BudgetDto>> Handle(
+    public Task<Result<BudgetDto>> Handle(
         UpdateBudgetCommand command,
         Guid userId,
         CancellationToken cancellationToken = default)
+        => _unitOfWork.RetryOnConflictAsync(() => HandleOnceAsync(command, userId, cancellationToken));
+
+    private async Task<Result<BudgetDto>> HandleOnceAsync(
+        UpdateBudgetCommand command,
+        Guid userId,
+        CancellationToken cancellationToken)
     {
         var budget = await _budgetRepository.GetByIdAsync(command.Id, cancellationToken);
         if (budget is null)
@@ -28,16 +43,29 @@ public sealed class UpdateBudgetHandler
         if (budget.UserId != userId)
             return Result.Failure<BudgetDto>(new Error("Budget.Unauthorized", "You can only update your own budgets"));
 
-        budget.Update(
+        var updateResult = budget.Update(
             command.Name,
             command.Amount,
             command.Period,
-            command.StartDate,
+            command.StartDate ?? budget.StartDate,
             command.CategoryId,
             command.WarningThreshold
         );
+        if (updateResult.IsFailure)
+            return Result.Failure<BudgetDto>(updateResult.Error);
 
-        await _budgetRepository.UpdateAsync(budget, cancellationToken);
+        await _calculator.RecalculateAsync(budget, cancellationToken);
+
+        // The next period may exist already, with the old settings. Remove it, and it is
+        // created again from this one. Editing a period that is over changes only that period.
+        if (!budget.HasEnded(_timeProvider.GetUtcNow().UtcDateTime))
+        {
+            foreach (var later in await _budgetRepository.GetLaterPeriodsAsync(budget, cancellationToken))
+                await _budgetRepository.DeleteAsync(later, cancellationToken);
+
+            budget.MarkAsLatestPeriod();
+        }
+
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success(BudgetDto.FromEntity(budget));

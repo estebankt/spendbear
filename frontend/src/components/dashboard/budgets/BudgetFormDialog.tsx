@@ -53,7 +53,7 @@ export default function BudgetFormDialog({
         name: budget.name,
         amount: budget.amount,
         currency: budget.currency,
-        period: budget.period as 'Monthly' | 'Weekly' | 'Custom',
+        period: budget.period as CreateBudgetInput['period'],
         startDate: budget.startDate.slice(0, 10),
         categoryId: budget.categoryId || null,
         warningThreshold: budget.warningThreshold,
@@ -134,11 +134,12 @@ export default function BudgetFormDialog({
             </select>
           </Field>
 
-          <Field label="Period">
+          <Field label="Period" hint="(renews automatically)">
             <select {...register('period')} className="field">
-              <option value="Monthly">Monthly</option>
+              <option value="Daily">Daily</option>
               <option value="Weekly">Weekly</option>
-              <option value="Custom">Custom</option>
+              <option value="Monthly">Monthly</option>
+              <option value="Yearly">Yearly</option>
             </select>
           </Field>
 

@@ -19,7 +19,7 @@ export default function NotificationDropdown() {
   const markReadMutation = useMarkNotificationRead();
   
   const notifications = notificationsData?.items || [];
-  const unreadCount = notifications.filter(n => n.status === 0).length;
+  const unreadCount = notifications.filter(n => n.status !== 'Read').length;
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -72,9 +72,9 @@ export default function NotificationDropdown() {
             ) : (
               <ul className="divide-y">
                 {notifications.map((notification) => {
-                  const unread = notification.status === 0;
-                  const isBudgetWarning = notification.type === 0;
-                  const isBudgetExceeded = notification.type === 1;
+                  const unread = notification.status !== 'Read';
+                  const isBudgetWarning = notification.type === 'BudgetWarning';
+                  const isBudgetExceeded = notification.type === 'BudgetExceeded';
                   return (
                     <li
                       key={notification.id}

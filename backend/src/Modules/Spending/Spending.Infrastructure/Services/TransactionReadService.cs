@@ -37,6 +37,28 @@ public sealed class TransactionReadService : ITransactionReadService
         }
     }
 
+    public async Task<decimal> GetExpenseTotalAsync(
+        Guid userId,
+        string currency,
+        Guid? categoryId,
+        DateTime from,
+        DateTime to,
+        CancellationToken cancellationToken)
+    {
+        var transactions = _dbContext.Set<Spending.Domain.Entities.Transaction>()
+            .AsNoTracking()
+            .Where(t => t.UserId == userId
+                && t.Type == Spending.Domain.Entities.TransactionType.Expense
+                && t.Amount.Currency == currency
+                && t.Date >= from
+                && t.Date <= to);
+
+        if (categoryId.HasValue)
+            transactions = transactions.Where(t => t.CategoryId == categoryId.Value);
+
+        return await transactions.SumAsync(t => t.Amount.Amount, cancellationToken);
+    }
+
     public async Task<List<Guid>> GetAllUserIdsAsync(CancellationToken cancellationToken)
     {
         return await _dbContext.Set<Spending.Domain.Entities.Transaction>()

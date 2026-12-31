@@ -11,11 +11,14 @@ export const createTransactionSchema = z.object({
 
 export const updateTransactionSchema = createTransactionSchema;
 
+// Must match the backend's BudgetPeriod
+const budgetPeriodSchema = z.enum(['Daily', 'Weekly', 'Monthly', 'Yearly']);
+
 export const createBudgetSchema = z.object({
   name: z.string().min(1, 'Name is required').max(50),
   amount: z.number().positive('Amount must be positive'),
   currency: z.string().min(1),
-  period: z.enum(['Monthly', 'Weekly', 'Custom']),
+  period: budgetPeriodSchema,
   startDate: z.string().min(1, 'Start date is required'),
   categoryId: z.string().uuid().nullable().optional(),
   warningThreshold: z.number().min(1).max(100),
@@ -24,7 +27,7 @@ export const createBudgetSchema = z.object({
 export const updateBudgetSchema = z.object({
   name: z.string().min(1, 'Name is required').max(50),
   amount: z.number().positive('Amount must be positive'),
-  period: z.enum(['Monthly', 'Weekly', 'Custom']),
+  period: budgetPeriodSchema,
   startDate: z.string().min(1, 'Start date is required'),
   categoryId: z.string().uuid().nullable().optional(),
   warningThreshold: z.number().min(1).max(100),

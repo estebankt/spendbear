@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using SpendBear.Infrastructure.Core.Events;
 using SpendBear.Infrastructure.Core.Outbox;
 using SpendBear.SharedKernel;
@@ -10,6 +11,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructureCore(this IServiceCollection services, IConfiguration configuration)
     {
+        services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IDomainEventDispatcher, DomainEventDispatcher>();
 
         services.Configure<OutboxProcessorOptions>(configuration.GetSection("Outbox"));

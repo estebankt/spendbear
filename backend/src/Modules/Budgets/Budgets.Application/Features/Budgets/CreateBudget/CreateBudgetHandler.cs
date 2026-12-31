@@ -1,3 +1,4 @@
+using Budgets.Application.Services;
 using Budgets.Application.Abstractions;
 using Budgets.Application.Features.Budgets.DTOs;
 using Budgets.Domain.Entities;
@@ -9,11 +10,16 @@ namespace Budgets.Application.Features.Budgets.CreateBudget;
 public sealed class CreateBudgetHandler
 {
     private readonly IBudgetRepository _budgetRepository;
+    private readonly BudgetSpendingCalculator _calculator;
     private readonly IBudgetsUnitOfWork _unitOfWork;
 
-    public CreateBudgetHandler(IBudgetRepository budgetRepository, IBudgetsUnitOfWork unitOfWork)
+    public CreateBudgetHandler(
+        IBudgetRepository budgetRepository,
+        BudgetSpendingCalculator calculator,
+        IBudgetsUnitOfWork unitOfWork)
     {
         _budgetRepository = budgetRepository;
+        _calculator = calculator;
         _unitOfWork = unitOfWork;
     }
 
@@ -35,6 +41,9 @@ public sealed class CreateBudgetHandler
 
         if (budgetResult.IsFailure)
             return Result.Failure<BudgetDto>(budgetResult.Error);
+
+        // Count what was already spent in this period
+        await _calculator.RecalculateAsync(budgetResult.Value, cancellationToken);
 
         await _budgetRepository.AddAsync(budgetResult.Value, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);

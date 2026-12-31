@@ -8,9 +8,14 @@ import StateMessage from '@/components/ui/StateMessage';
 import { useBudgets } from '@/lib/hooks/use-budgets';
 import { useCategories } from '@/lib/hooks/use-categories';
 import { mapBudget } from '@/lib/api/mappers';
+import { budgetDateForMonth } from '@/lib/dates';
 
 export default function TopBudgets() {
-  const { data: budgetsData = [], isLoading, error } = useBudgets({ activeOnly: true });
+  const now = new Date();
+  const { data: budgetsData = [], isLoading, error } = useBudgets({
+    activeOnly: true,
+    date: budgetDateForMonth(now.getFullYear(), now.getMonth() + 1, now),
+  });
   const { data: categories = [] } = useCategories();
 
   const budgets = useMemo(() => {

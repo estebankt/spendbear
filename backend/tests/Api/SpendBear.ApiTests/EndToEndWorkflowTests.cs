@@ -109,19 +109,16 @@ public class EndToEndWorkflowTests : ApiTestBase
         };
         await Client.PostAsJsonAsync("/api/spending/transactions", transactionRequest);
 
-        // Wait for events: Transaction → Budget → Notification
-        await Task.Delay(1500);
+        // Assert - Events flow Transaction → Budget → Notification, in the background
+        var deadline = DateTime.UtcNow.AddSeconds(15);
+        var body = string.Empty;
+        while (!body.Contains("60% of Low Budget Test") && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(200);
+            body = await Client.GetStringAsync("/api/notifications");
+        }
 
-        // Assert - Check if notification was created
-        var notificationsResponse = await Client.GetAsync("/api/notifications");
-
-        notificationsResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-
-        var notifications = await notificationsResponse.Content.ReadFromJsonAsync<NotificationsPagedResult>();
-        notifications.Should().NotBeNull();
-
-        // Note: Notification might not be created if budget doesn't emit event yet
-        // This test validates the API works, even if no notification exists
+        body.Should().Contain("Budget Warning: 60% of Low Budget Test");
     }
 
     [Fact]

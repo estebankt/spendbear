@@ -8,10 +8,12 @@ namespace Budgets.Application.Features.Budgets.GetBudgets;
 public sealed class GetBudgetsHandler
 {
     private readonly IBudgetRepository _budgetRepository;
+    private readonly TimeProvider _timeProvider;
 
-    public GetBudgetsHandler(IBudgetRepository budgetRepository)
+    public GetBudgetsHandler(IBudgetRepository budgetRepository, TimeProvider timeProvider)
     {
         _budgetRepository = budgetRepository;
+        _timeProvider = timeProvider;
     }
 
     public async Task<Result<List<BudgetDto>>> Handle(
@@ -21,21 +23,23 @@ public sealed class GetBudgetsHandler
     {
         List<Budget> budgets;
 
-        if (query.ActiveOnly && query.Date.HasValue)
+        if (query.ActiveOnly)
         {
+            var date = query.Date ?? _timeProvider.GetUtcNow().UtcDateTime;
+
             if (query.CategoryId.HasValue)
             {
                 budgets = await _budgetRepository.GetBudgetsByCategoryAsync(
                     userId,
                     query.CategoryId.Value,
-                    query.Date.Value,
+                    date,
                     cancellationToken);
             }
             else
             {
                 budgets = await _budgetRepository.GetActiveBudgetsForUserAsync(
                     userId,
-                    query.Date.Value,
+                    date,
                     cancellationToken);
             }
         }

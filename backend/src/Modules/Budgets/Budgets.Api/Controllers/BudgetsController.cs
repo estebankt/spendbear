@@ -54,7 +54,7 @@ public sealed class BudgetsController : ControllerBase
             request.Amount,
             request.Currency,
             request.Period,
-            request.StartDate ?? DateTime.UtcNow,
+            request.StartDate ?? DateTime.UtcNow.Date,
             request.CategoryId,
             request.WarningThreshold
         );
@@ -119,7 +119,7 @@ public sealed class BudgetsController : ControllerBase
             request.Name,
             request.Amount,
             request.Period,
-            request.StartDate ?? DateTime.UtcNow,
+            request.StartDate,
             request.CategoryId,
             request.WarningThreshold
         );

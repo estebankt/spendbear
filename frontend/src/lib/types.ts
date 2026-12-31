@@ -25,9 +25,10 @@ export interface Transaction {
 
 // Budget Types
 export enum BudgetPeriod {
-  Monthly = 'Monthly',
+  Daily = 'Daily',
   Weekly = 'Weekly',
-  Custom = 'Custom',
+  Monthly = 'Monthly',
+  Yearly = 'Yearly',
 }
 
 export interface CategoryBudget {

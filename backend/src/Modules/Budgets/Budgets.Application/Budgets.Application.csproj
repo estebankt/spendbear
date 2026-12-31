@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Budgets.Domain\Budgets.Domain.csproj" />
+    <ProjectReference Include="..\..\Spending\Spending.Domain\Spending.Domain.csproj" />
     <ProjectReference Include="..\..\..\Shared\SpendBear.SharedKernel\SpendBear.SharedKernel.csproj" />
   </ItemGroup>
 

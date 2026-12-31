@@ -63,7 +63,7 @@ export interface ApiBudget {
   name: string;
   amount: number;
   currency: string;
-  period: string; // "Monthly" | "Weekly" | "Custom"
+  period: string; // "Daily" | "Weekly" | "Monthly" | "Yearly"
   startDate: string;
   endDate?: string;
   categoryId?: string | null;
@@ -95,8 +95,8 @@ export interface ApiMonthlySummary {
 // Notifications
 export interface ApiNotification {
   id: string;
-  type: number;
-  status: number;
+  type: string; // "BudgetWarning" | "BudgetExceeded" | "BudgetCreated" | "TransactionCreated"
+  status: string; // "Pending" | "Sent" | "Failed" | "Read"
   title: string;
   message: string;
   createdAt: string;
@@ -104,8 +104,8 @@ export interface ApiNotification {
 }
 
 export interface NotificationListParams {
-  status?: number;
-  type?: number;
+  status?: string;
+  type?: string;
   unreadOnly?: boolean;
   pageNumber?: number;
   pageSize?: number;

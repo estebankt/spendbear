@@ -1,5 +1,6 @@
 using SpendBear.SharedKernel;
 using StatementImport.Application.DTOs;
+using StatementImport.Application.Services;
 using StatementImport.Domain.Repositories;
 
 namespace StatementImport.Application.Features.GetPendingImport;
@@ -7,10 +8,12 @@ namespace StatementImport.Application.Features.GetPendingImport;
 public sealed class GetPendingImportHandler
 {
     private readonly IStatementUploadRepository _repository;
+    private readonly StatementReview _review;
 
-    public GetPendingImportHandler(IStatementUploadRepository repository)
+    public GetPendingImportHandler(IStatementUploadRepository repository, StatementReview review)
     {
         _repository = repository;
+        _review = review;
     }
 
     public async Task<Result<StatementUploadDto>> Handle(
@@ -26,23 +29,6 @@ public sealed class GetPendingImportHandler
         if (upload.UserId != userId)
             return Result.Failure<StatementUploadDto>(StatementImportErrors.NotAuthorized);
 
-        return Result.Success(new StatementUploadDto(
-            upload.Id,
-            upload.OriginalFileName,
-            upload.UploadedAt,
-            upload.Status,
-            upload.ErrorMessage,
-            upload.ParsedTransactions.Select(t => new ParsedTransactionDto(
-                t.Id,
-                t.Date,
-                t.Description,
-                t.Amount,
-                t.Currency,
-                t.SuggestedCategoryId,
-                t.ConfirmedCategoryId,
-                t.EffectiveCategoryId,
-                t.OriginalText
-            )).ToList()
-        ));
+        return Result.Success(await _review.ToDtoAsync(upload, cancellationToken));
     }
 }

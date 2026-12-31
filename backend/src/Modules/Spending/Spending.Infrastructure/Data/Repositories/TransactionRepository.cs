@@ -28,10 +28,20 @@ public class TransactionRepository : BaseRepository<Transaction>, ITransactionRe
             .Where(t => t.UserId == userId);
 
         if (startDate.HasValue)
-            query = query.Where(t => t.Date >= startDate.Value);
+        {
+            // A date without a time zone, such as 2026-12-01, is a calendar date like the stored ones
+            var from = DateTime.SpecifyKind(startDate.Value, DateTimeKind.Utc);
+            query = query.Where(t => t.Date >= from);
+        }
 
         if (endDate.HasValue)
-            query = query.Where(t => t.Date <= endDate.Value);
+        {
+            // A date without a time means that whole day
+            var to = DateTime.SpecifyKind(endDate.Value, DateTimeKind.Utc);
+            query = to.TimeOfDay == TimeSpan.Zero
+                ? query.Where(t => t.Date < to.AddDays(1))
+                : query.Where(t => t.Date <= to);
+        }
 
         if (categoryId.HasValue)
             query = query.Where(t => t.CategoryId == categoryId.Value);
@@ -43,6 +53,7 @@ public class TransactionRepository : BaseRepository<Transaction>, ITransactionRe
 
         var items = await query
             .OrderByDescending(t => t.Date)
+            .ThenBy(t => t.Id) // Without a fixed order, rows can repeat or go missing between pages
             .Skip((pageNumber - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(cancellationToken);

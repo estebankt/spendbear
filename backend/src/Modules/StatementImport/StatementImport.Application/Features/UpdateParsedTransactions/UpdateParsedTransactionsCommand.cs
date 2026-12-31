@@ -1,11 +1,10 @@
+using StatementImport.Domain.Entities;
+
 namespace StatementImport.Application.Features.UpdateParsedTransactions;
 
 public sealed record UpdateParsedTransactionsCommand(
     Guid UploadId,
-    List<TransactionCategoryUpdate> Updates
+    List<ParsedTransactionUpdate> Updates
 );
 
-public sealed record TransactionCategoryUpdate(
-    Guid ParsedTransactionId,
-    Guid NewCategoryId
-);
+public sealed record ParsedTransactionUpdate(Guid ParsedTransactionId, ParsedTransactionEdit Edit);

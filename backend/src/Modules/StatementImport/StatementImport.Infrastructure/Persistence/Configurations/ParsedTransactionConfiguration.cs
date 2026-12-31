@@ -12,6 +12,12 @@ public class ParsedTransactionConfiguration : IEntityTypeConfiguration<ParsedTra
 
         builder.HasKey(p => p.Id);
 
+        // The entity makes its own id. Otherwise rows added to an existing upload count as updates
+        builder.Property(p => p.Id).ValueGeneratedNever();
+
+        // Rows from before this column existed were all imported
+        builder.Property(p => p.IsIncluded).HasDefaultValue(true).HasSentinel(true);
+
         builder.Property(p => p.StatementUploadId)
             .IsRequired();
 

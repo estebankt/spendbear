@@ -128,6 +128,11 @@ export interface ApiParsedTransaction {
   currency: string;
   suggestedCategoryId: string;
   confirmedCategoryId?: string;
+  isIncluded: boolean;
+  /** The amount isn't in the statement's text */
+  needsCheck: boolean;
+  /** The transaction in the ledger that this row looks like */
+  possibleDuplicate?: { date: string; description: string } | null;
 }
 
 export interface ApiStatementUpload {
@@ -136,8 +141,9 @@ export interface ApiStatementUpload {
   uploadedAt: string;
   status: ImportStatus;
   errorMessage?: string;
-  statementMonth?: number;
-  statementYear?: number;
+  canRetry: boolean;
+  /** Rows that could not be used */
+  leftOutRows: number;
   parsedTransactions: ApiParsedTransaction[];
 }
 
@@ -149,6 +155,15 @@ export interface ApiStatementUploadSummary {
   transactionCount: number;
 }
 
-export interface UpdateCategoriesInput {
-  updates: { parsedTransactionId: string; newCategoryId: string }[];
+/** What the customer changed in one row. Missing means unchanged. */
+export interface ParsedTransactionEdit {
+  newCategoryId?: string;
+  date?: string;
+  description?: string;
+  amount?: number;
+  isIncluded?: boolean;
+}
+
+export interface UpdateParsedTransactionsInput {
+  updates: ({ parsedTransactionId: string } & ParsedTransactionEdit)[];
 }

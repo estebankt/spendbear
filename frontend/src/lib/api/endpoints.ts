@@ -12,7 +12,7 @@ import type {
   NotificationListParams,
   ApiStatementUpload,
   ApiStatementUploadSummary,
-  UpdateCategoriesInput,
+  UpdateParsedTransactionsInput,
 } from './types';
 import type {
   CreateTransactionInput,
@@ -110,7 +110,7 @@ export const statementImportApi = {
     formData.append('file', file);
     const { data } = await apiClient.post('/statement-import/upload', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
-      timeout: 120000, // 2 minutes - AI processing takes time
+      timeout: 60000, // Slow connections. The AI works in the background afterwards
     });
     return data;
   },
@@ -122,11 +122,15 @@ export const statementImportApi = {
     const { data } = await apiClient.get('/statement-import');
     return data;
   },
-  updateCategories: async (id: string, input: UpdateCategoriesInput): Promise<void> => {
+  updateRows: async (id: string, input: UpdateParsedTransactionsInput): Promise<void> => {
     await apiClient.put(`/statement-import/${id}/transactions`, input);
   },
   confirm: async (id: string): Promise<void> => {
     await apiClient.post(`/statement-import/${id}/confirm`);
+  },
+  retry: async (id: string): Promise<ApiStatementUpload> => {
+    const { data } = await apiClient.post(`/statement-import/${id}/retry`);
+    return data;
   },
   cancel: async (id: string): Promise<void> => {
     await apiClient.post(`/statement-import/${id}/cancel`);

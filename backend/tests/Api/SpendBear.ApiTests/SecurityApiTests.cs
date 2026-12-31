@@ -272,7 +272,7 @@ public class SecurityApiTests : ApiTestBase
         using var scope = _app.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<StatementImport.Infrastructure.Persistence.StatementImportDbContext>();
         var upload = StatementImport.Domain.Entities.StatementUpload.Create(userId, "statement.pdf").Value;
-        upload.MarkAsParsing();
+        upload.StartParsing("text");
         upload.CompleteParsing([new(upload.Id, DateTime.UtcNow, "Lunch", 5, "USD", Guid.NewGuid(), "LUNCH 5.00")]);
         context.Add(upload);
         await context.SaveChangesAsync();

@@ -3,8 +3,14 @@ namespace SpendBear.SharedKernel;
 /// <summary>One category's income or expenses in one month. Month is its first day.</summary>
 public record MonthlyCategoryTotal(DateOnly Month, Guid CategoryId, bool IsIncome, decimal Total);
 
+/// <summary>One transaction in the customer's ledger.</summary>
+public record LedgerEntry(Guid Id, DateOnly Date, string Description, decimal Amount, string Currency, bool IsIncome);
+
 public interface ITransactionReadService
 {
+    /// <summary>The user's transactions between two days, both included.</summary>
+    Task<List<LedgerEntry>> GetEntriesAsync(Guid userId, DateOnly from, DateOnly to, CancellationToken cancellationToken);
+
     /// <summary>The user's totals per month and category. A null month means all months.</summary>
     Task<List<MonthlyCategoryTotal>> GetMonthlyTotalsAsync(
         Guid userId,

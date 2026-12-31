@@ -31,6 +31,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ICategoryProvider, SpendingCategoryProvider>();
         services.AddScoped<IUserDataStore, StatementImportUserDataStore>();
         services.AddHostedService<StoredStatementCleanupService>();
+        services.AddHostedService<StatementParsingWorker>();
 
         return services;
     }

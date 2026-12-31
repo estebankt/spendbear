@@ -1,6 +1,6 @@
 using FluentAssertions;
 using StatementImport.Application.Abstractions;
-using StatementImport.Application.Features.UploadStatement;
+using StatementImport.Application.Services;
 
 namespace StatementImport.Application.Tests.Features;
 
@@ -31,7 +31,7 @@ public class SummaryRowFilterTests
         var transaction = new RawParsedTransaction(
             DateTime.UtcNow, description, 100.00m, "USD", "Miscellaneous", null);
 
-        UploadStatementHandler.IsSummaryRow(transaction).Should().BeTrue();
+        SummaryRows.IsSummaryRow(transaction).Should().BeTrue();
     }
 
     [Theory]
@@ -49,7 +49,7 @@ public class SummaryRowFilterTests
         var transaction = new RawParsedTransaction(
             DateTime.UtcNow, description, 50.00m, "USD", "Groceries", null);
 
-        UploadStatementHandler.IsSummaryRow(transaction).Should().BeFalse();
+        SummaryRows.IsSummaryRow(transaction).Should().BeFalse();
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public class SummaryRowFilterTests
             DateTime.UtcNow, "Some Description", 1500.00m, "USD", "Miscellaneous",
             "TOTAL PURCHASES FOR THIS PERIOD $1,500.00");
 
-        UploadStatementHandler.IsSummaryRow(transaction).Should().BeTrue();
+        SummaryRows.IsSummaryRow(transaction).Should().BeTrue();
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public class SummaryRowFilterTests
             DateTime.UtcNow, "Previous Balance", 2345.67m, "USD", "Miscellaneous",
             "Previous Balance $2,345.67");
 
-        UploadStatementHandler.IsSummaryRow(transaction).Should().BeTrue();
+        SummaryRows.IsSummaryRow(transaction).Should().BeTrue();
     }
 
     [Fact]
@@ -78,6 +78,6 @@ public class SummaryRowFilterTests
         var transaction = new RawParsedTransaction(
             DateTime.UtcNow, "WALMART SUPERCENTER", 50.00m, "USD", "Groceries", null);
 
-        UploadStatementHandler.IsSummaryRow(transaction).Should().BeFalse();
+        SummaryRows.IsSummaryRow(transaction).Should().BeFalse();
     }
 }

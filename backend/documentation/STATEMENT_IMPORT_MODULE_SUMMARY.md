@@ -9,15 +9,16 @@
 
 ## What Was Delivered
 
-### 1. Complete REST API (6 Endpoints)
+### 1. Complete REST API (7 Endpoints)
 
 #### Statement Import Lifecycle
-- `POST /api/statement-import/upload` - Upload PDF statement (triggers AI parsing pipeline)
+- `POST /api/statement-import/upload` - Upload a PDF statement. Reads its text and queues it; the AI works in the background
 - `GET /api/statement-import/{id}` - Get import with parsed transactions
 - `GET /api/statement-import` - List all user imports
-- `PUT /api/statement-import/{id}/transactions` - Update transaction categories before confirming
+- `PUT /api/statement-import/{id}/transactions` - Correct, tick or untick rows before confirming
 - `POST /api/statement-import/{id}/confirm` - Confirm import (creates Spending transactions)
 - `POST /api/statement-import/{id}/cancel` - Cancel import
+- `POST /api/statement-import/{id}/retry` - Try a failed statement again without uploading it
 
 ### 2. Domain-Driven Design Implementation
 
@@ -33,9 +34,9 @@
 - ✅ StatementImportConfirmedEvent (carries confirmed transaction data)
 
 **Application Layer (CQRS):**
-- ✅ Commands: UploadStatement, UpdateParsedTransactions, ConfirmImport, CancelImport
+- ✅ Commands: UploadStatement, ParseStatement (background), RetryImport, UpdateParsedTransactions, ConfirmImport, CancelImport
 - ✅ Queries: GetPendingImport, GetUserImports
-- ✅ 6 Handlers (vertical slice architecture)
+- ✅ 8 Handlers (vertical slice architecture)
 - ✅ DTOs: StatementUploadDto, ParsedTransactionDto, StatementUploadSummaryDto
 - ✅ Abstractions: IPdfTextExtractor, IStatementParsingService, ICategoryProvider, ITransactionCreationService
 - ✅ StatementImportErrors for structured error handling
@@ -43,16 +44,17 @@
 **Infrastructure Layer:**
 - ✅ StatementImportDbContext with EF Core (schema: `statement_import`)
 - ✅ StatementUploadRepository with eager loading of ParsedTransactions
-- ✅ OpenAiStatementParsingService (GPT-4o-mini integration)
+- ✅ OpenAiStatementParsingService (OpenAI integration)
 - ✅ PdfTextExtractor (PdfPig library)
 - ✅ SpendingCategoryProvider (cross-module: reads categories from Spending module)
 - ✅ SpendingTransactionCreationService (cross-module: creates transactions in Spending module)
-- ✅ PDFs are never stored: only their text is read, during the upload request
+- ✅ StatementParsingWorker: parses queued statements in the background, safe on several servers
+- ✅ PDFs are never stored. Their text is kept until parsing succeeds or the import is cancelled, and for a day after a failure
 - ✅ Entity configurations (StatementUploadConfiguration, ParsedTransactionConfiguration)
 - ✅ Service registration extensions
 
 **API Layer:**
-- ✅ StatementImportController (6 endpoints)
+- ✅ StatementImportController (7 endpoints)
 - ✅ Request DTOs (UpdateTransactionsRequest, TransactionUpdateItem)
 - ✅ Auth0 JWT authentication
 - ✅ User ownership validation
@@ -75,6 +77,10 @@
 - ErrorMessage (varchar(2000), nullable)
 - StatementMonth (integer, nullable)
 - StatementYear (integer, nullable)
+- StatementText (text, nullable) -- only while it is needed
+- ParseAttempts (integer)
+- NextParseAt (timestamp, nullable) -- no server starts parsing before this
+- LeftOutRows (integer) -- unusable rows in the AI's answer
 ```
 
 **statement_import.ParsedTransactions**
@@ -88,16 +94,20 @@
 - SuggestedCategoryId (uuid)
 - ConfirmedCategoryId (uuid, nullable)
 - OriginalText (varchar(2000), nullable)
+- IsIncluded (boolean) -- whether confirming adds the row to the ledger
+- NeedsCheck (boolean) -- the amount isn't in the statement's text
 ```
 
 ### 4. AI Integration
 
-**OpenAI GPT-4o-mini Statement Parsing:**
+**OpenAI Statement Parsing:**
 - System prompt instructs AI to extract transactions from bank statement text
 - Provides available user categories for intelligent categorization
 - Requests structured JSON response with: date, description, amount, currency, category
 - Filters to only include purchases/charges (excludes payments, credits, fees)
-- Falls back to configurable model (default: `gpt-4o-mini`)
+- Uses the model in `OpenAI:Model` (default: `gpt-6-luna`)
+- One attempt may take 2 minutes. Temporary failures are tried 3 times. A rejected key or model fails at once and logs a critical error
+- Rows are checked one by one: a real date, a sensible amount, and US dollars only. Unusable rows are left out and counted
 
 **PDF Text Extraction:**
 - Uses PdfPig library for reliable text extraction
@@ -164,9 +174,10 @@
 1. User uploads PDF file
 2. PdfPig extracts text from all pages
 3. Available categories fetched from Spending module
-4. OpenAI GPT-4o-mini parses text into structured transactions with category suggestions
-5. Transactions stored as ParsedTransaction entities in PendingReview status
-6. User reviews, edits categories if needed, then confirms or cancels
+4. OpenAI parses text into structured transactions with category suggestions
+5. Rows that look like existing transactions are flagged. Exact matches start unticked
+6. Transactions stored as ParsedTransaction entities in PendingReview status
+7. User corrects, ticks or unticks rows, then confirms or cancels
 
 ### Key Design Decisions
 - **No MediatR:** Direct handler invocation for simplicity
@@ -249,7 +260,7 @@ GET /api/statement-import
 Authorization: Bearer YOUR_TOKEN
 ```
 
-**4. Update Transaction Categories**
+**4. Correct Rows** (leave out what stays the same)
 ```bash
 PUT /api/statement-import/{id}/transactions
 Authorization: Bearer YOUR_TOKEN
@@ -259,7 +270,10 @@ Content-Type: application/json
   "updates": [
     {
       "parsedTransactionId": "TRANSACTION_ID",
-      "newCategoryId": "CATEGORY_ID"
+      "newCategoryId": "CATEGORY_ID",
+      "description": "Coffee",
+      "amount": 4.50,
+      "isIncluded": true
     }
   ]
 }
@@ -304,7 +318,7 @@ Add the following to `appsettings.json`:
 {
   "OpenAI": {
     "ApiKey": "your-openai-api-key",
-    "Model": "gpt-4o-mini"
+    "Model": "gpt-6-luna"
   }
 }
 ```
@@ -322,7 +336,7 @@ Add the following to `appsettings.json`:
 - [x] Infrastructure layer with EF Core
 - [x] API layer with REST endpoints
 - [x] Database schema and configurations
-- [x] AI integration (OpenAI GPT-4o-mini)
+- [x] AI integration (OpenAI)
 - [x] PDF text extraction (PdfPig)
 - [x] Cross-module integration with Spending module
 - [x] Comprehensive test suite (28 tests passing)
@@ -347,14 +361,16 @@ Add the following to `appsettings.json`:
 | StatementImport.NoTransactions | AI parsed zero transactions from statement |
 | StatementImport.TransactionCreationFailed | Failed to create transaction in Spending module |
 | StatementImport.PdfHasNoText | The PDF is a scan or photo without text |
+| StatementImport.TooLong | The statement is too long to read in one go |
+| StatementImport.Unavailable | OpenAI rejects the key or model, or there is no credit |
 
 ---
 
 ## Success Metrics
 
-- ✅ **Functionality:** All 6 endpoints working with full lifecycle
+- ✅ **Functionality:** All 7 endpoints working with full lifecycle
 - ✅ **Quality:** 28 automated tests passing (100%)
-- ✅ **AI Integration:** OpenAI GPT-4o-mini for intelligent categorization
+- ✅ **AI Integration:** OpenAI for intelligent categorization
 - ✅ **Security:** Auth0 JWT, user ownership validation
 - ✅ **Maintainability:** Clean architecture, SOLID principles
 - ✅ **Integration:** Cross-module communication with Spending module

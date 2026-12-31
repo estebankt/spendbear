@@ -55,7 +55,7 @@ public class StatementUploadTests
     {
         var upload = StatementUpload.Create(_userId, "statement.pdf").Value;
 
-        var result = upload.MarkAsParsing();
+        var result = upload.StartParsing("text");
 
         result.IsSuccess.Should().BeTrue();
         upload.Status.Should().Be(ImportStatus.Parsing);
@@ -66,7 +66,7 @@ public class StatementUploadTests
     {
         var upload = CreateUploadInPendingReview();
 
-        var result = upload.MarkAsParsing();
+        var result = upload.StartParsing("text");
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be("StatementUpload.InvalidStatus");
@@ -76,7 +76,7 @@ public class StatementUploadTests
     public void CompleteParsing_WithTransactions_ShouldSucceed()
     {
         var upload = StatementUpload.Create(_userId, "statement.pdf").Value;
-        upload.MarkAsParsing();
+        upload.StartParsing("text");
 
         var transactions = CreateParsedTransactions(upload.Id, 3);
         var result = upload.CompleteParsing(transactions);
@@ -90,7 +90,7 @@ public class StatementUploadTests
     public void CompleteParsing_WithEmptyTransactions_ShouldFail()
     {
         var upload = StatementUpload.Create(_userId, "statement.pdf").Value;
-        upload.MarkAsParsing();
+        upload.StartParsing("text");
 
         var result = upload.CompleteParsing(new List<ParsedTransaction>());
 
@@ -105,7 +105,7 @@ public class StatementUploadTests
         var transactionId = upload.ParsedTransactions.First().Id;
         var newCategoryId = Guid.NewGuid();
 
-        var result = upload.UpdateTransactionCategory(transactionId, newCategoryId);
+        var result = upload.EditTransaction(transactionId, new(CategoryId: newCategoryId));
 
         result.IsSuccess.Should().BeTrue();
         upload.ParsedTransactions.First().ConfirmedCategoryId.Should().Be(newCategoryId);
@@ -116,7 +116,7 @@ public class StatementUploadTests
     {
         var upload = CreateUploadInPendingReview();
 
-        var result = upload.UpdateTransactionCategory(Guid.NewGuid(), Guid.NewGuid());
+        var result = upload.EditTransaction(Guid.NewGuid(), new(CategoryId: Guid.NewGuid()));
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be("StatementUpload.TransactionNotFound");
@@ -186,7 +186,7 @@ public class StatementUploadTests
     public void MarkAsFailed_ShouldSetStatusAndMessage()
     {
         var upload = StatementUpload.Create(_userId, "statement.pdf").Value;
-        upload.MarkAsParsing();
+        upload.StartParsing("text");
 
         var result = upload.MarkAsFailed("PDF extraction failed");
 
@@ -198,7 +198,7 @@ public class StatementUploadTests
     private StatementUpload CreateUploadInPendingReview()
     {
         var upload = StatementUpload.Create(_userId, "statement.pdf").Value;
-        upload.MarkAsParsing();
+        upload.StartParsing("text");
         var transactions = CreateParsedTransactions(upload.Id, 2);
         upload.CompleteParsing(transactions);
         return upload;

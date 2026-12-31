@@ -34,7 +34,6 @@ public sealed class CancelImportHandler
         if (cancelResult.IsFailure)
             return cancelResult;
 
-        await _repository.UpdateAsync(upload, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success();

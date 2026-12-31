@@ -37,7 +37,6 @@ public sealed class ConfirmImportHandler
         // Transaction creation is handled by StatementImportConfirmedEvent
         // dispatched during SaveChangesAsync via the Spending module's event handler
 
-        await _repository.UpdateAsync(upload, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success();

@@ -13,6 +13,21 @@ public class StatementUpload : AggregateRoot
     public DateTime UploadedAt { get; private set; }
     public ImportStatus Status { get; private set; }
     public string? ErrorMessage { get; private set; }
+
+    /// <summary>The PDF's text. Only kept while it is needed: until parsing succeeds, or for a retry.</summary>
+    public string? StatementText { get; private set; }
+
+    /// <summary>How often the AI was asked since the upload or the last manual retry.</summary>
+    public int ParseAttempts { get; private set; }
+
+    /// <summary>
+    /// No server starts parsing before this. While one is busy, it marks when the others may assume
+    /// that it crashed.
+    /// </summary>
+    public DateTime? NextParseAt { get; private set; }
+
+    /// <summary>Rows in the AI's answer that were unusable, so the customer can look for them.</summary>
+    public int LeftOutRows { get; private set; }
     public int? StatementMonth { get; private set; }
     public int? StatementYear { get; private set; }
 
@@ -43,16 +58,35 @@ public class StatementUpload : AggregateRoot
         return Result.Success(new StatementUpload(userId, originalFileName));
     }
 
-    public Result MarkAsParsing()
+    public Result StartParsing(string statementText)
     {
         if (Status != ImportStatus.Uploading)
             return Result.Failure(new Error("StatementUpload.InvalidStatus", "Can only start parsing from Uploading status."));
 
         Status = ImportStatus.Parsing;
+        StatementText = statementText.Replace("\0", ""); // PostgreSQL can't store this character
         return Result.Success();
     }
 
-    public Result CompleteParsing(List<ParsedTransaction> transactions)
+    public bool CanRetry => Status == ImportStatus.Failed && StatementText is not null;
+
+    /// <summary>The customer asks to try a failed statement again.</summary>
+    public Result Retry()
+    {
+        if (!CanRetry)
+            return Result.Failure(new Error("StatementUpload.CannotRetry", "This statement can't be tried again. Upload it once more."));
+
+        Status = ImportStatus.Parsing;
+        ErrorMessage = null;
+        ParseAttempts = 0;
+        NextParseAt = null;
+        return Result.Success();
+    }
+
+    /// <summary>Tries again on its own a bit later.</summary>
+    public void PostponeParsing(DateTime until) => NextParseAt = until;
+
+    public Result CompleteParsing(List<ParsedTransaction> transactions, int leftOutRows = 0)
     {
         if (Status != ImportStatus.Parsing)
             return Result.Failure(new Error("StatementUpload.InvalidStatus", "Can only complete parsing from Parsing status."));
@@ -61,7 +95,10 @@ public class StatementUpload : AggregateRoot
             return Result.Failure(new Error("StatementUpload.NoTransactions", "No transactions were found in the statement."));
 
         _parsedTransactions.AddRange(transactions);
+        LeftOutRows = leftOutRows;
         Status = ImportStatus.PendingReview;
+        StatementText = null;
+        NextParseAt = null;
         return Result.Success();
     }
 
@@ -75,7 +112,7 @@ public class StatementUpload : AggregateRoot
         return Result.Success();
     }
 
-    public Result UpdateTransactionCategory(Guid parsedTransactionId, Guid newCategoryId)
+    public Result EditTransaction(Guid parsedTransactionId, ParsedTransactionEdit edit)
     {
         if (Status != ImportStatus.PendingReview)
             return Result.Failure(new Error("StatementUpload.InvalidStatus", "Can only update transactions while in PendingReview status."));
@@ -84,8 +121,7 @@ public class StatementUpload : AggregateRoot
         if (transaction == null)
             return Result.Failure(new Error("StatementUpload.TransactionNotFound", "Parsed transaction not found."));
 
-        transaction.UpdateCategory(newCategoryId);
-        return Result.Success();
+        return transaction.Edit(edit);
     }
 
     public Result Confirm()
@@ -93,12 +129,13 @@ public class StatementUpload : AggregateRoot
         if (Status != ImportStatus.PendingReview)
             return Result.Failure(new Error("StatementUpload.InvalidStatus", "Can only confirm an import that is in PendingReview status."));
 
-        if (_parsedTransactions.Count == 0)
-            return Result.Failure(new Error("StatementUpload.NoTransactions", "Cannot confirm an import with no transactions."));
+        var included = _parsedTransactions.Where(t => t.IsIncluded).ToList();
+        if (included.Count == 0)
+            return Result.Failure(new Error("StatementUpload.NoTransactions", "Tick at least one transaction to import."));
 
         Status = ImportStatus.Confirmed;
 
-        var confirmedTransactions = _parsedTransactions.Select(t => new ConfirmedTransactionData(
+        var confirmedTransactions = included.Select(t => new ConfirmedTransactionData(
             t.Date,
             t.Description,
             t.Amount,
@@ -117,6 +154,7 @@ public class StatementUpload : AggregateRoot
             return Result.Failure(new Error("StatementUpload.InvalidStatus", "Cannot cancel a confirmed import."));
 
         Status = ImportStatus.Cancelled;
+        StatementText = null;
         return Result.Success();
     }
 }

@@ -61,6 +61,10 @@ public abstract class ApiTestBase : IAsyncLifetime
 
                 builder.ConfigureTestServices(services =>
                 {
+                    // It would send statements to OpenAI. Tests that need it add it with a fake AI
+                    services.Remove(services.Single(d =>
+                        d.ImplementationType == typeof(StatementImport.Infrastructure.Services.StatementParsingWorker)));
+
                     // Remove existing DbContext registrations and re-add with test connection string
                     RemoveAndRegisterDbContext<Spending.Infrastructure.Data.SpendingDbContext>(services, connectionString, "spending");
                     RemoveAndRegisterDbContext<Budgets.Infrastructure.Persistence.BudgetsDbContext>(services, connectionString, "budgets");

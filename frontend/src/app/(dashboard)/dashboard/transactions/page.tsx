@@ -63,6 +63,11 @@ export default function TransactionsPage() {
   const totalPages = Math.max(1, transactionsData?.totalPages ?? 1);
   if (transactionsData && !isPlaceholderData && pageNumber > totalPages) setPageNumber(totalPages);
 
+  // The rows on screen belong to the earlier filters until the new ones arrive
+  const currentKey = JSON.stringify([filters, pageNumber]);
+  const [listKey, setListKey] = useState(currentKey);
+  if (!isPlaceholderData && listKey !== currentKey) setListKey(currentKey);
+
   const failed = !isLoading && !transactionsData;
 
   return (
@@ -131,6 +136,7 @@ export default function TransactionsPage() {
       {/* Transactions List */}
       {transactionsData && (
         <TransactionList
+          listKey={listKey}
           transactions={mappedTransactions}
           totalCount={transactionsData.totalCount}
           pageNumber={pageNumber}

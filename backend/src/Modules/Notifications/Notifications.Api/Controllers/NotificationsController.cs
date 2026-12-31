@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Notifications.Application.Features.Commands.MarkNotificationAsRead;
 using Notifications.Application.Features.Queries.GetNotifications;
+using Notifications.Domain.Entities;
 using Notifications.Domain.Enums;
+using Notifications.Domain.Repositories;
 using System.Security.Claims;
 
 namespace Notifications.Api.Controllers;
@@ -18,13 +20,16 @@ public sealed class NotificationsController : ControllerBase
 {
     private readonly GetNotificationsHandler _getNotificationsHandler;
     private readonly MarkNotificationAsReadHandler _markAsReadHandler;
+    private readonly IAlertPreferencesRepository _preferences;
 
     public NotificationsController(
         GetNotificationsHandler getNotificationsHandler,
-        MarkNotificationAsReadHandler markAsReadHandler)
+        MarkNotificationAsReadHandler markAsReadHandler,
+        IAlertPreferencesRepository preferences)
     {
         _getNotificationsHandler = getNotificationsHandler;
         _markAsReadHandler = markAsReadHandler;
+        _preferences = preferences;
     }
 
     /// <summary>
@@ -105,4 +110,45 @@ public sealed class NotificationsController : ControllerBase
 
         return NoContent();
     }
+    /// <summary>
+    /// Which budget alerts the customer wants
+    /// </summary>
+    /// <response code="200">The preferences. All alerts are on until the customer changes them</response>
+    /// <response code="401">Missing or invalid authentication token</response>
+    [HttpGet("preferences")]
+    public async Task<IActionResult> GetPreferences(CancellationToken cancellationToken)
+    {
+        var userId = User.GetUserId();
+        if (userId == null)
+            return Unauthorized();
+
+        var preferences = await _preferences.GetAsync(userId.Value, cancellationToken);
+        return Ok(new AlertPreferencesModel(preferences.NearLimit, preferences.OverLimit, preferences.DefaultWarningPercent));
+    }
+
+    /// <summary>
+    /// Change which budget alerts the customer wants
+    /// </summary>
+    /// <response code="200">The saved preferences</response>
+    /// <response code="400">The percentage is not between 1 and 100</response>
+    /// <response code="401">Missing or invalid authentication token</response>
+    [HttpPut("preferences")]
+    public async Task<IActionResult> SavePreferences(AlertPreferencesModel request, CancellationToken cancellationToken)
+    {
+        var userId = User.GetUserId();
+        if (userId == null)
+            return Unauthorized();
+
+        var preferences = AlertPreferences.Create(userId.Value, request.NearLimit, request.OverLimit, request.DefaultWarningPercent);
+        if (preferences.IsFailure)
+            return BadRequest(preferences.Error);
+
+        await _preferences.SaveAsync(preferences.Value, cancellationToken);
+        return Ok(request);
+    }
 }
+
+/// <param name="NearLimit">Tell me when a budget reaches its warning percentage</param>
+/// <param name="OverLimit">Tell me when a budget is exceeded</param>
+/// <param name="DefaultWarningPercent">Suggested for new budgets, 1 to 100</param>
+public sealed record AlertPreferencesModel(bool NearLimit, bool OverLimit, decimal DefaultWarningPercent);

@@ -1,3 +1,4 @@
+import * as m from 'motion/react-m';
 import { Transaction, TransactionType } from '@/lib/types';
 import { formatCalendarDate } from '@/lib/dates';
 import { cn, formatSigned } from '@/lib/utils';
@@ -35,9 +36,11 @@ interface LedgerRowProps {
   transaction: Transaction;
   showTime?: boolean;
   actions?: React.ReactNode;
+  /** Fades in when it is added to a list that is already there */
+  animated?: boolean;
 }
 
-export function LedgerRow({ transaction, showTime = false, actions }: LedgerRowProps) {
+export function LedgerRow({ transaction, showTime = false, actions, animated = false }: LedgerRowProps) {
   const isIncome = transaction.type === TransactionType.Income;
   const day = { month: 'short', day: '2-digit' } as const;
   const date = formatCalendarDate(transaction.date, day);
@@ -46,7 +49,12 @@ export function LedgerRow({ transaction, showTime = false, actions }: LedgerRowP
     : date;
 
   return (
-    <tr className="h-row transition-colors hover:bg-sunken">
+    <m.tr
+      initial={animated && { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="h-row transition-colors hover:bg-sunken"
+    >
       <td className={cn(CELL, 'w-full max-w-0 py-1.5')}>
         <div className="flex items-center gap-2.5">
           <Icon name={transaction.icon} style={{ color: transaction.iconColor }} />
@@ -67,6 +75,6 @@ export function LedgerRow({ transaction, showTime = false, actions }: LedgerRowP
         {formatSigned(transaction.amount, isIncome, transaction.currency)}
       </td>
       {actions && <td className="whitespace-nowrap pr-2 text-right">{actions}</td>}
-    </tr>
+    </m.tr>
   );
 }

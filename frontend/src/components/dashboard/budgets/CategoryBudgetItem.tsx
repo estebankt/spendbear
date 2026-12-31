@@ -1,5 +1,7 @@
 'use client';
 
+import { AnimatePresence } from 'motion/react';
+import * as m from 'motion/react-m';
 import { useState } from 'react';
 import BudgetLine from '@/components/ledger/BudgetLine';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -18,7 +20,7 @@ export default function CategoryBudgetItem({ budget, onEdit }: CategoryBudgetIte
   const [isDeleting, setIsDeleting] = useState(false);
 
   return (
-    <>
+    <m.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
       <BudgetLine
         budget={budget}
         actions={
@@ -32,15 +34,17 @@ export default function CategoryBudgetItem({ budget, onEdit }: CategoryBudgetIte
           </span>
         }
       />
-      {isDeleting && (
-        <ConfirmDialog
-          title="Delete this budget?"
-          description={`"${budget.name}" stops renewing, and you get no more warnings from it. Your transactions stay.`}
-          busy={deleteMutation.isPending}
-          onConfirm={() => deleteMutation.mutate(budget.id, { onSuccess: () => setIsDeleting(false) })}
-          onClose={() => setIsDeleting(false)}
-        />
-      )}
-    </>
+      <AnimatePresence>
+        {isDeleting && (
+          <ConfirmDialog
+            title="Delete this budget?"
+            description={`"${budget.name}" stops renewing, and you get no more warnings from it. Your transactions stay.`}
+            busy={deleteMutation.isPending}
+            onConfirm={() => deleteMutation.mutate(budget.id, { onSuccess: () => setIsDeleting(false) })}
+            onClose={() => setIsDeleting(false)}
+          />
+        )}
+      </AnimatePresence>
+    </m.div>
   );
 }

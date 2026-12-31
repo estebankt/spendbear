@@ -3,6 +3,7 @@ import {
   budgetSchema,
   categorySchema,
   monthlySummarySchema,
+  alertPreferencesSchema,
   notificationPageSchema,
   rangeSummarySchema,
   statementUploadSchema,
@@ -15,6 +16,7 @@ import type {
   ApiBudget,
   ApiCategory,
   ApiMonthlySummary,
+  ApiAlertPreferences,
   ApiNotificationPage,
   ApiRangeSummary,
   ApiStatementUpload,
@@ -35,6 +37,7 @@ import type {
   UpdateBudgetInput,
   CreateCategoryInput,
   RegisterUserInput,
+  UpdateProfileInput,
 } from './schemas';
 
 export const identityApi = {
@@ -48,6 +51,12 @@ export const identityApi = {
   exportData: async (): Promise<Blob> => {
     const { data } = await apiClient.get('/identity/me/export', { responseType: 'blob', timeout: 60000 });
     return data;
+  },
+  update: async (input: UpdateProfileInput): Promise<void> => {
+    await apiClient.put('/identity/me', input);
+  },
+  sendPasswordReset: async (): Promise<void> => {
+    await apiClient.post('/account/password-reset');
   },
   deleteAccount: async (): Promise<void> => {
     await apiClient.delete('/identity/me', { timeout: 60000 });
@@ -118,6 +127,13 @@ export const analyticsApi = {
 };
 
 export const notificationApi = {
+  preferences: async (): Promise<ApiAlertPreferences> => {
+    const { data } = await apiClient.get('/notifications/preferences');
+    return parseResponse(alertPreferencesSchema, data);
+  },
+  savePreferences: async (input: ApiAlertPreferences): Promise<void> => {
+    await apiClient.put('/notifications/preferences', input);
+  },
   list: async (params?: NotificationListParams): Promise<ApiNotificationPage> => {
     const { data } = await apiClient.get('/notifications', { params });
     return parseResponse(notificationPageSchema, data);

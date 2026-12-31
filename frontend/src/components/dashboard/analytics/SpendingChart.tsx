@@ -1,7 +1,9 @@
 'use client';
 
+import * as m from 'motion/react-m';
 import { useState } from 'react';
 import Card from '@/components/ui/Card';
+import SegmentedControl from '@/components/ui/SegmentedControl';
 import { daysIn, formatCalendarDate, formatRange, todayForInput, type DateRange } from '@/lib/dates';
 import { groupingsFor, spendingBars, type Grouping, type SpendingBar } from '@/lib/spending-chart';
 import { cn, formatCurrency } from '@/lib/utils';
@@ -53,22 +55,14 @@ export default function SpendingChart({ range, daily }: SpendingChartProps) {
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-card py-2">
         <h2 className="text-sm font-semibold text-ink">Spending over time</h2>
         {groupings.length > 1 && (
-          <div role="group" aria-label="Group by" className="flex rounded-control border border-control p-0.5">
-            {(['day', 'week', 'month'] as const).filter((option) => groupings.includes(option)).map((option) => (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={option === grouping}
-                onClick={() => { setChosen(option); setActiveIndex(null); }}
-                className={cn(
-                  'h-7 rounded-[3px] px-2.5 text-xs transition-colors',
-                  option === grouping ? 'bg-accent font-medium text-on-accent' : 'text-muted hover:bg-sunken hover:text-ink'
-                )}
-              >
-                {NAMES[option]}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            label="Group by"
+            options={(['day', 'week', 'month'] as const)
+              .filter((option) => groupings.includes(option))
+              .map((option) => ({ value: option, label: NAMES[option] }))}
+            value={grouping}
+            onChange={(option) => { setChosen(option); setActiveIndex(null); }}
+          />
         )}
       </div>
 
@@ -94,7 +88,7 @@ export default function SpendingChart({ range, daily }: SpendingChartProps) {
             <span className="absolute inset-x-0 top-0 border-t" />
             <span className="absolute inset-x-0 top-1/2 border-t" />
             <span className="absolute inset-x-0 bottom-0 border-t" />
-            <div className="absolute inset-0 flex">
+            <div key={`${grouping} ${range.from} ${range.to}`} className="absolute inset-0 flex">
               {bars.map((bar, index) => (
                 // The whole column reacts, so small bars are easy to hit
                 <span
@@ -103,9 +97,11 @@ export default function SpendingChart({ range, daily }: SpendingChartProps) {
                   onClick={() => setActiveIndex(index)}
                   className="flex h-full min-w-0 flex-1 items-end justify-center px-px"
                 >
-                  <span
+                  <m.span
+                    initial={{ scaleY: 0 }}
+                    animate={{ scaleY: 1 }}
                     className={cn(
-                      'w-full max-w-10 rounded-t-control bg-accent transition-opacity',
+                      'w-full max-w-10 origin-bottom rounded-t-control bg-accent transition-opacity',
                       activeIndex !== null && activeIndex !== index && 'opacity-40'
                     )}
                     style={{ height: `${(bar.amount / ceiling) * 100}%`, minHeight: bar.amount > 0 ? 2 : 0 }}

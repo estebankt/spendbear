@@ -1,3 +1,4 @@
+using Identity.Application.Abstractions;
 using Identity.Domain.Repositories;
 using Microsoft.Extensions.Logging;
 using SpendBear.SharedKernel;
@@ -11,17 +12,20 @@ public sealed class DeleteAccountHandler
     private readonly IUserRepository _userRepository;
     private readonly IEnumerable<IUserDataStore> _stores;
     private readonly IUserEventStore _events;
+    private readonly ILoginRemover _login;
     private readonly ILogger<DeleteAccountHandler> _logger;
 
     public DeleteAccountHandler(
         IUserRepository userRepository,
         IEnumerable<IUserDataStore> stores,
         IUserEventStore events,
+        ILoginRemover login,
         ILogger<DeleteAccountHandler> logger)
     {
         _userRepository = userRepository;
         _stores = stores;
         _events = events;
+        _login = login;
         _logger = logger;
     }
 
@@ -47,6 +51,11 @@ public sealed class DeleteAccountHandler
                 await store.DeleteAsync(user.Id, cancellationToken);
         }
         while (await _events.DeleteAsync(user.Id, cancellationToken) > 0);
+
+        // Before the user, who could otherwise not ask again
+        var login = await _login.RemoveAsync(auth0UserId, cancellationToken);
+        if (login.IsFailure)
+            return login;
 
         await _userRepository.DeleteAsync(user, cancellationToken);
         await _userRepository.UnitOfWork.SaveChangesAsync(cancellationToken);

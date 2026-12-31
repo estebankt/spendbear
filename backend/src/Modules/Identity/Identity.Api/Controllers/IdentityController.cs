@@ -1,10 +1,12 @@
 using FluentValidation;
+using Identity.Application;
 using Identity.Application.Features.DeleteAccount;
 using Identity.Application.Features.ExportAccount;
 using Identity.Application.Features.GetProfile;
 using Identity.Application.Features.RegisterUser;
 using Identity.Application.Features.UpdateProfile;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using SpendBear.SharedKernel;
 using System.Net.Http.Headers;
@@ -157,6 +159,7 @@ public class IdentityController : ControllerBase
     /// Delete the authenticated user and everything stored about them. This cannot be undone.
     /// </summary>
     /// <response code="204">Account deleted</response>
+    /// <response code="503">The data is gone, but Auth0 didn't remove the login. Ask again</response>
     /// <response code="401">Missing or invalid authentication token</response>
     /// <response code="404">User profile not found</response>
     [HttpDelete("me")]
@@ -168,7 +171,11 @@ public class IdentityController : ControllerBase
 
         // No cancellation: closing the page must not leave the account half deleted
         var result = await _deleteAccountHandler.Handle(auth0Id);
-        return result.IsFailure ? NotFound(result.Error) : NoContent();
+        if (result.IsSuccess)
+            return NoContent();
+        return result.Error == IdentityErrors.LoginNotRemoved
+            ? StatusCode(StatusCodes.Status503ServiceUnavailable, result.Error)
+            : NotFound(result.Error);
     }
 }
 

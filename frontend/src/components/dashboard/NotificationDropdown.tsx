@@ -1,5 +1,7 @@
 'use client';
 
+import { AnimatePresence } from 'motion/react';
+import * as m from 'motion/react-m';
 import { useCallback, useRef, useState } from 'react';
 import { useDismiss } from '@/lib/hooks/use-dismiss';
 import { useCurrentUser } from '@/lib/hooks/use-identity';
@@ -46,65 +48,72 @@ export default function NotificationDropdown() {
         )}
       </button>
 
-      {isOpen && (
-        <div className="absolute inset-x-2 top-full z-40 mt-1 overflow-hidden md:inset-x-auto md:left-0 md:w-80 rounded-card border border-control bg-surface">
-          <div className="flex items-baseline justify-between border-b px-card py-3">
-            <h2 className="text-sm font-semibold text-ink">Notifications</h2>
-            {unreadCount > 0 && <span className="text-xs text-muted">{unreadCount} unread</span>}
-          </div>
+      <AnimatePresence>
+        {isOpen && (
+          <m.div
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            className="absolute inset-x-2 top-full z-40 mt-1 overflow-hidden md:inset-x-auto md:left-0 md:w-80 rounded-card border border-control bg-surface"
+          >
+            <div className="flex items-baseline justify-between border-b px-card py-3">
+              <h2 className="text-sm font-semibold text-ink">Notifications</h2>
+              {unreadCount > 0 && <span className="text-xs text-muted">{unreadCount} unread</span>}
+            </div>
 
-          <div className="max-h-96 overflow-y-auto">
-            {isLoading ? (
-              <SkeletonRows rows={3} label="Loading notifications" />
-            ) : !notificationsData ? (
-              <LoadError title="Notifications could not be loaded" query={query} />
-            ) : notifications.length === 0 ? (
-              <StateMessage kind="empty" title="No notifications" description="Budget warnings show up here." />
-            ) : (
-              <ul className="divide-y">
-                {notifications.map((notification) => {
-                  const unread = notification.status !== 'Read';
-                  const isBudgetWarning = notification.type === 'BudgetWarning';
-                  const isBudgetExceeded = notification.type === 'BudgetExceeded';
-                  return (
-                    <li
-                      key={notification.id}
-                      className="flex gap-2.5 px-card py-3 transition-colors hover:bg-sunken"
-                      onClick={() => unread && markReadMutation.mutate(notification.id)}
-                    >
-                      <Icon
-                        name={isBudgetExceeded ? 'error' : isBudgetWarning ? 'warning' : 'notifications'}
-                        className={cn(
-                          'mt-px',
-                          isBudgetExceeded ? 'text-negative' : isBudgetWarning ? 'text-warning' : 'text-muted'
-                        )}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className={cn('text-[13px]', unread ? 'font-medium text-ink' : 'text-muted')}>
-                          {notification.title}
-                        </p>
-                        <p className="line-clamp-2 text-xs text-muted">{notification.message}</p>
-                        <p className="mt-1 flex justify-between text-xs text-muted">
-                          {formatDate(notification.createdAt)}
-                          {unread && (
-                            <button
-                              type="button"
-                              onClick={(e) => handleMarkRead(notification.id, e)}
-                              className="font-medium text-accent hover:underline"
-                            >
-                              Mark as read
-                            </button>
+            <div className="max-h-96 overflow-y-auto">
+              {isLoading ? (
+                <SkeletonRows rows={3} label="Loading notifications" />
+              ) : !notificationsData ? (
+                <LoadError title="Notifications could not be loaded" query={query} />
+              ) : notifications.length === 0 ? (
+                <StateMessage kind="empty" title="No notifications" description="Budget warnings show up here." />
+              ) : (
+                <ul className="divide-y">
+                  {notifications.map((notification) => {
+                    const unread = notification.status !== 'Read';
+                    const isBudgetWarning = notification.type === 'BudgetWarning';
+                    const isBudgetExceeded = notification.type === 'BudgetExceeded';
+                    return (
+                      <li
+                        key={notification.id}
+                        className="flex gap-2.5 px-card py-3 transition-colors hover:bg-sunken"
+                        onClick={() => unread && markReadMutation.mutate(notification.id)}
+                      >
+                        <Icon
+                          name={isBudgetExceeded ? 'error' : isBudgetWarning ? 'warning' : 'notifications'}
+                          className={cn(
+                            'mt-px',
+                            isBudgetExceeded ? 'text-negative' : isBudgetWarning ? 'text-warning' : 'text-muted'
                           )}
-                        </p>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
-        </div>
-      )}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className={cn('text-[13px]', unread ? 'font-medium text-ink' : 'text-muted')}>
+                            {notification.title}
+                          </p>
+                          <p className="line-clamp-2 text-xs text-muted">{notification.message}</p>
+                          <p className="mt-1 flex justify-between text-xs text-muted">
+                            {formatDate(notification.createdAt)}
+                            {unread && (
+                              <button
+                                type="button"
+                                onClick={(e) => handleMarkRead(notification.id, e)}
+                                className="font-medium text-accent hover:underline"
+                              >
+                                Mark as read
+                              </button>
+                            )}
+                          </p>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </m.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

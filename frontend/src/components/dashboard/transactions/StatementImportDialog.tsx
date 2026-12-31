@@ -87,7 +87,6 @@ export default function StatementImportDialog({
 
       uploadMutation.mutate(file, {
         onSuccess: (data) => {
-          console.log('[DIALOG] Upload success, data:', data.status);
           setUploadId(data.id);
           setDirectUploadData(data);
         },

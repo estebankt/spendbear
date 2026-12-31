@@ -3,7 +3,6 @@ using Microsoft.Extensions.DependencyInjection;
 using SpendBear.Infrastructure.Core.Extensions;
 using StatementImport.Application.Abstractions;
 using StatementImport.Domain.Repositories;
-using StatementImport.Infrastructure.FileStorage;
 using StatementImport.Infrastructure.Persistence;
 using StatementImport.Infrastructure.Persistence.Repositories;
 using StatementImport.Infrastructure.Services;
@@ -29,7 +28,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPdfTextExtractor, PdfTextExtractor>();
         services.AddScoped<IStatementParsingService, OpenAiStatementParsingService>();
         services.AddScoped<ICategoryProvider, SpendingCategoryProvider>();
-        services.AddScoped<IFileStorageService, LocalFileStorageService>();
 
         return services;
     }

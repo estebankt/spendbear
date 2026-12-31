@@ -8,7 +8,8 @@ public class StatementUpload : AggregateRoot
 {
     public Guid UserId { get; private set; }
     public string OriginalFileName { get; private set; } = string.Empty;
-    public string StoredFilePath { get; private set; } = string.Empty;
+    /// <summary>Only set on uploads from before PDFs stopped being kept.</summary>
+    public string? StoredFilePath { get; private set; }
     public DateTime UploadedAt { get; private set; }
     public ImportStatus Status { get; private set; }
     public string? ErrorMessage { get; private set; }
@@ -20,16 +21,15 @@ public class StatementUpload : AggregateRoot
 
     private StatementUpload() { }
 
-    private StatementUpload(Guid userId, string originalFileName, string storedFilePath)
+    private StatementUpload(Guid userId, string originalFileName)
     {
         UserId = userId;
         OriginalFileName = originalFileName;
-        StoredFilePath = storedFilePath;
         UploadedAt = DateTime.UtcNow;
         Status = ImportStatus.Uploading;
     }
 
-    public static Result<StatementUpload> Create(Guid userId, string originalFileName, string storedFilePath)
+    public static Result<StatementUpload> Create(Guid userId, string originalFileName)
     {
         if (userId == Guid.Empty)
             return Result.Failure<StatementUpload>(new Error("StatementUpload.InvalidUser", "UserId is required."));
@@ -40,10 +40,7 @@ public class StatementUpload : AggregateRoot
         if (!originalFileName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
             return Result.Failure<StatementUpload>(new Error("StatementUpload.InvalidFormat", "Only PDF files are accepted."));
 
-        if (string.IsNullOrWhiteSpace(storedFilePath))
-            return Result.Failure<StatementUpload>(new Error("StatementUpload.InvalidPath", "Stored file path is required."));
-
-        return Result.Success(new StatementUpload(userId, originalFileName, storedFilePath));
+        return Result.Success(new StatementUpload(userId, originalFileName));
     }
 
     public Result MarkAsParsing()

@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { apiErrorMessage } from '@/lib/api/client';
 import { statementImportApi } from '@/lib/api/endpoints';
 import type { UpdateCategoriesInput } from '@/lib/api/types';
 
@@ -42,8 +43,8 @@ export function useUploadStatement() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['statement-imports'] });
     },
-    onError: () => {
-      toast.error('Failed to upload statement');
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Failed to upload statement'));
     },
   });
 }

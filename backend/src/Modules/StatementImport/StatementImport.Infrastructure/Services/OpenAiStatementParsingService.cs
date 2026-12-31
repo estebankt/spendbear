@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using OpenAI.Chat;
 using SpendBear.SharedKernel;
+using StatementImport.Application;
 using StatementImport.Application.Abstractions;
 
 namespace StatementImport.Infrastructure.Services;
@@ -30,8 +31,10 @@ public class OpenAiStatementParsingService : IStatementParsingService
         {
             var apiKey = _configuration["OpenAI:ApiKey"];
             if (string.IsNullOrWhiteSpace(apiKey))
-                return Result.Failure<List<RawParsedTransaction>>(
-                    new Error("OpenAI.NoApiKey", "OpenAI API key is not configured."));
+            {
+                _logger.LogError("Statement import is not possible: OpenAI:ApiKey is not set");
+                return Result.Failure<List<RawParsedTransaction>>(StatementImportErrors.AiParsingFailed);
+            }
 
             var model = _configuration["OpenAI:Model"] ?? "gpt-4o-mini";
 
@@ -105,8 +108,10 @@ public class OpenAiStatementParsingService : IStatementParsingService
             });
 
             if (parsed?.Transactions == null || parsed.Transactions.Count == 0)
-                return Result.Failure<List<RawParsedTransaction>>(
-                    new Error("OpenAI.NoTransactions", "AI could not extract any transactions from the statement."));
+            {
+                _logger.LogWarning("OpenAI found no transactions in {Length} characters of statement text", statementText.Length);
+                return Result.Failure<List<RawParsedTransaction>>(StatementImportErrors.NoTransactionsParsed);
+            }
 
             var result = new List<RawParsedTransaction>();
             foreach (var t in parsed.Transactions)
@@ -132,8 +137,7 @@ public class OpenAiStatementParsingService : IStatementParsingService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to parse statement with OpenAI");
-            return Result.Failure<List<RawParsedTransaction>>(
-                new Error("OpenAI.Error", $"Failed to parse statement: {ex.Message}"));
+            return Result.Failure<List<RawParsedTransaction>>(StatementImportErrors.AiParsingFailed);
         }
     }
 

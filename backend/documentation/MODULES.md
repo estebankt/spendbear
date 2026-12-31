@@ -17,6 +17,7 @@ Transactions and categories. The only source of truth about money: budgets and a
 
 - `Money` keeps an amount with its currency. The database stores whole cents.
 - Built-in categories can't be changed. Customers can add up to 50, with an icon and a color from the app's set.
+- Customers who had their own "Salary" before it became built-in only see their own. The statement import never picks the built-in one, because its rows are spending.
 - Deleting a category needs another one to move its transactions to. `CategoryDeletedEvent` lets budgets and unconfirmed statement rows follow.
 - `ITransactionReadService` (totals for other modules) and `ICategoryAccessService` (may this customer use this category?) are the ways in for other modules.
 

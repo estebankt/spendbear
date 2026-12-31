@@ -1,3 +1,4 @@
+using Spending.Domain.Entities;
 using Spending.Domain.Repositories;
 using StatementImport.Application.Abstractions;
 
@@ -6,6 +7,9 @@ namespace StatementImport.Infrastructure.Services;
 public class SpendingCategoryProvider : ICategoryProvider
 {
     private readonly ICategoryRepository _categoryRepository;
+
+    // Statement rows are spending, so the AI must not choose this built-in category
+    private const string Salary = "Salary";
 
     // Maps common AI-suggested names → exact system category names
     private static readonly Dictionary<string, string> Synonyms = new(StringComparer.OrdinalIgnoreCase)
@@ -249,8 +253,14 @@ public class SpendingCategoryProvider : ICategoryProvider
 
     public async Task<List<CategoryInfo>> GetAvailableCategoriesForUserAsync(Guid userId, CancellationToken cancellationToken = default)
     {
-        var categories = await _categoryRepository.GetAllAvailableCategoriesForUserAsync(userId, cancellationToken);
+        var categories = await GetForSpendingAsync(userId, cancellationToken);
         return categories.Select(c => new CategoryInfo(c.Id, c.Name, c.Description)).ToList();
+    }
+
+    private async Task<List<Category>> GetForSpendingAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var categories = await _categoryRepository.GetAllAvailableCategoriesForUserAsync(userId, cancellationToken);
+        return categories.Where(c => !(c.IsSystemCategory && c.Name == Salary)).ToList();
     }
 
     public async Task<Guid?> GetCategoryIdByNameAsync(string name, Guid userId, CancellationToken cancellationToken = default)
@@ -258,7 +268,7 @@ public class SpendingCategoryProvider : ICategoryProvider
         if (string.IsNullOrWhiteSpace(name))
             return null;
 
-        var categories = await _categoryRepository.GetAllAvailableCategoriesForUserAsync(userId, cancellationToken);
+        var categories = await GetForSpendingAsync(userId, cancellationToken);
         var trimmedName = name.Trim();
 
         // Tier 1: Exact match (case-insensitive)

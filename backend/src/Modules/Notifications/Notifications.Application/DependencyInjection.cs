@@ -1,5 +1,6 @@
 using Budgets.Domain.Events;
 using Microsoft.Extensions.DependencyInjection;
+using Notifications.Application.Features.Commands.MarkAllNotificationsAsRead;
 using Notifications.Application.Features.Commands.MarkNotificationAsRead;
 using Notifications.Application.Features.EventHandlers;
 using Notifications.Application.Features.Queries.GetNotifications;
@@ -18,6 +19,7 @@ public static class DependencyInjection
         // Register query and command handlers
         services.AddScoped<GetNotificationsHandler>();
         services.AddScoped<MarkNotificationAsReadHandler>();
+        services.AddScoped<MarkAllNotificationsAsReadHandler>();
 
         return services;
     }

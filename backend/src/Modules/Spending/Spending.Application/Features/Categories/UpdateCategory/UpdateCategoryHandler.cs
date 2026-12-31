@@ -24,12 +24,15 @@ public sealed class UpdateCategoryHandler
         if (category is null || category.IsSystemCategory || category.UserId != userId)
             return Result.Failure<CategoryDto>(CategoryErrors.NotAvailable);
 
-        var result = category.Update(command.Name, command.Description, command.Icon, command.Color);
+        // Its own name is always fine, even if a built-in category got the same one later
+        var keepsName = string.Equals(category.Name, command.Name?.Trim(), StringComparison.OrdinalIgnoreCase);
+
+        var result = category.Update(command.Name!, command.Description, command.Icon, command.Color);
         if (result.IsFailure)
             return Result.Failure<CategoryDto>(result.Error);
 
-        if (await _categories.IsNameTakenAsync(command.Name, userId, command.Id, cancellationToken))
-            return Result.Failure<CategoryDto>(CategoryNameErrors.Taken(command.Name));
+        if (!keepsName && await _categories.IsNameTakenAsync(command.Name!, userId, command.Id, cancellationToken))
+            return Result.Failure<CategoryDto>(CategoryNameErrors.Taken(command.Name!));
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
         return Result.Success(CategoryDto.FromEntity(category));

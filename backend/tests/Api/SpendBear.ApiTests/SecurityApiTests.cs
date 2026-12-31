@@ -181,11 +181,19 @@ public class SecurityApiTests : ApiTestBase
             await ben.PostAsync($"/api/statement-import/{statement}/cancel", null)
         ];
 
+        // Answers with success, but only for Ben's own
+        (await ben.PutAsync("/api/notifications/read", null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
         attempts.Should().OnlyContain(response => (int)response.StatusCode >= 400 && (int)response.StatusCode < 500);
         (await ReadAsync(ana)).Should().Equal(before);
         var bens = string.Concat(await ReadAsync(ben)) + string.Concat(await Task.WhenAll(attempts.Select(r => r.Content.ReadAsStringAsync())));
         foreach (var id in new[] { category, budget, transaction, statement, alert, row })
             bens.Should().NotContain(id.ToString());
+
+        async Task<int> UnreadAsync() => (await ana.GetFromJsonAsync<JsonElement>("/api/notifications?unreadOnly=true")).GetProperty("totalCount").GetInt32();
+        (await UnreadAsync()).Should().BePositive();
+        (await ana.PutAsync("/api/notifications/read", null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await UnreadAsync()).Should().Be(0);
     }
 
     [Fact]

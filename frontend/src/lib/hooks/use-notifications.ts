@@ -36,6 +36,18 @@ export function useMarkNotificationRead() {
   });
 }
 
+export function useMarkAllNotificationsRead() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: notificationApi.markAllRead,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Failed to mark all as read'));
+    },
+  });
+}
+
 const PREFERENCES = ['alert-preferences'];
 
 export function useAlertPreferences() {

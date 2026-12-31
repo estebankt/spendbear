@@ -1,5 +1,6 @@
 'use client';
 
+import * as m from 'motion/react-m';
 import { useEffect, useRef } from 'react';
 import { cn } from '@/lib/utils';
 import IconButton from './IconButton';
@@ -13,7 +14,7 @@ interface DialogProps {
   children: React.ReactNode;
 }
 
-/** Mount it only while open. */
+/** Mount it only while open, inside an AnimatePresence so that it can fade out. */
 export default function Dialog({ title, onClose, busy = false, wide = false, children }: DialogProps) {
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -33,9 +34,18 @@ export default function Dialog({ title, onClose, busy = false, wide = false, chi
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-scrim" onClick={() => !busy && onClose()} />
-      <div
+      <m.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        className="absolute inset-0 bg-scrim"
+        onClick={() => !busy && onClose()}
+      />
+      <m.div
         ref={panelRef}
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: 8 }}
         role="dialog"
         aria-modal="true"
         aria-label={title}
@@ -50,7 +60,7 @@ export default function Dialog({ title, onClose, busy = false, wide = false, chi
           <IconButton icon="close" label="Close" onClick={onClose} disabled={busy} />
         </div>
         {children}
-      </div>
+      </m.div>
     </div>
   );
 }

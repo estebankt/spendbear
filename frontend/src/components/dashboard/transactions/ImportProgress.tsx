@@ -1,3 +1,4 @@
+import * as m from 'motion/react-m';
 import Icon from '@/components/ui/Icon';
 import Meter from '@/components/ui/Meter';
 
@@ -34,11 +35,13 @@ export default function ImportProgress({ uploadedPercent, reading }: ImportProgr
             {index > current ? (
               <span className="h-5 w-5 shrink-0 rounded-full border border-control" />
             ) : (
-              <Icon
-                name={index < current ? 'check' : 'progress_activity'}
-                size={20}
-                className={index < current ? 'text-muted' : 'animate-spin text-accent'}
-              />
+              <m.span key={index < current ? 'done' : 'current'} initial={{ opacity: 0, scale: 0.5 }} animate={{ opacity: 1, scale: 1 }} className="flex">
+                <Icon
+                  name={index < current ? 'check' : 'progress_activity'}
+                  size={20}
+                  className={index < current ? 'text-muted' : 'animate-spin text-accent'}
+                />
+              </m.span>
             )}
             <div className="min-w-0 flex-1 text-sm">
               <p className={index === current ? 'font-medium text-ink' : 'text-muted'}>{step}</p>

@@ -17,6 +17,17 @@ export function todayForInput(now: Date = new Date()): string {
   return nowForInput(now).slice(0, 10);
 }
 
+/**
+ * The day whose budgets to show for a month: today in the current month, otherwise the
+ * month's last day. Noon keeps it inside the day.
+ */
+export function budgetDateForMonth(year: number, month: number, now: Date = new Date()): string {
+  const today = todayForInput(now);
+  const lastDay = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+  const day = lastDay.slice(0, 7) === today.slice(0, 7) ? today : lastDay;
+  return `${day}T12:00:00Z`;
+}
+
 /** An API date as a `datetime-local` value, unshifted. */
 export function toInputDateTime(apiDate: string): string {
   return apiDate.slice(0, 16);

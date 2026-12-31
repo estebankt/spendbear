@@ -13,7 +13,7 @@ export default function MonthStepper({ label, onPrev, onNext }: MonthStepperProp
       <span aria-live="polite" className="min-w-32 text-center text-sm font-medium text-ink">
         {label}
       </span>
-      <IconButton icon="chevron_right" label="Next month" onClick={onNext} />
+      <IconButton icon="chevron_right" label="Next month" onClick={onNext} disabled={!onNext} />
     </div>
   );
 }

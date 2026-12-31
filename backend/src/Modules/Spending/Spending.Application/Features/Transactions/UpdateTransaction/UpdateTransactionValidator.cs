@@ -12,6 +12,9 @@ public static class UpdateTransactionValidator
         if (command.Amount <= 0)
             return Result.Failure(new Error("UpdateTransaction.InvalidAmount", "Amount must be greater than zero."));
 
+        if (command.Amount > Amounts.Max)
+            return Result.Failure(Amounts.TooLarge);
+
         if (string.IsNullOrWhiteSpace(command.Currency))
             return Result.Failure(new Error("UpdateTransaction.InvalidCurrency", "Currency is required."));
 

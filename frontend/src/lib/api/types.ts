@@ -32,6 +32,9 @@ export interface BudgetListParams {
   activeOnly?: boolean;
   categoryId?: string;
   date?: string;
+  /** With `to`: every period that shares a day with these days */
+  from?: string;
+  to?: string;
 }
 
 export interface NotificationListParams {

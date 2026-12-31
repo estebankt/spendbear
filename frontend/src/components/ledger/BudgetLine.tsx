@@ -8,11 +8,13 @@ type BudgetLineProps = {
     CategoryBudget,
     'name' | 'category' | 'period' | 'icon' | 'color' | 'spent' | 'budgeted' | 'remaining' | 'percentageUsed' | 'isOverBudget' | 'isNearLimit' | 'isPaused'
   >;
+  /** The days it covers */
+  dates?: string;
   actions?: React.ReactNode;
 };
 
 /** One budget: what was spent, the limit, and how close it is. Shared by the app and the landing page. */
-export default function BudgetLine({ budget, actions }: BudgetLineProps) {
+export default function BudgetLine({ budget, dates, actions }: BudgetLineProps) {
   const { name, category, period, icon, color, spent, budgeted, remaining, percentageUsed, isOverBudget, isNearLimit, isPaused } = budget;
   const tone = isPaused ? 'muted' : isOverBudget ? 'negative' : isNearLimit ? 'warning' : 'positive';
   const text = { negative: 'text-negative', warning: 'text-warning', positive: 'text-muted', muted: 'text-muted' }[tone];
@@ -40,7 +42,10 @@ export default function BudgetLine({ budget, actions }: BudgetLineProps) {
             ? `${isPaused ? 'over' : 'Over'} by ${formatCurrency(Math.abs(remaining))}`
             : `${isNearLimit && !isPaused ? 'Near limit, ' : ''}${formatCurrency(remaining)} left`}
         </span>
-        <span>{Math.floor(percentageUsed)}%</span>
+        <span className="whitespace-nowrap">
+          {dates && <span className="mr-3 text-muted">{dates}</span>}
+          {Math.floor(percentageUsed)}%
+        </span>
       </p>
     </div>
   );

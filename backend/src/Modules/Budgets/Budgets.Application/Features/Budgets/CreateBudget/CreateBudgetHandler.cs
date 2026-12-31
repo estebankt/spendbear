@@ -12,18 +12,24 @@ public sealed class CreateBudgetHandler
     private readonly IBudgetRepository _budgetRepository;
     private readonly ICategoryAccessService _categoryAccess;
     private readonly BudgetSpendingCalculator _calculator;
+    private readonly BudgetRenewer _renewer;
     private readonly IBudgetsUnitOfWork _unitOfWork;
+    private readonly TimeProvider _timeProvider;
 
     public CreateBudgetHandler(
         IBudgetRepository budgetRepository,
         ICategoryAccessService categoryAccess,
         BudgetSpendingCalculator calculator,
-        IBudgetsUnitOfWork unitOfWork)
+        BudgetRenewer renewer,
+        IBudgetsUnitOfWork unitOfWork,
+        TimeProvider timeProvider)
     {
         _budgetRepository = budgetRepository;
         _categoryAccess = categoryAccess;
         _calculator = calculator;
+        _renewer = renewer;
         _unitOfWork = unitOfWork;
+        _timeProvider = timeProvider;
     }
 
     public async Task<Result<BudgetDto>> Handle(
@@ -53,8 +59,9 @@ public sealed class CreateBudgetHandler
         await _calculator.RecalculateAsync(budgetResult.Value, cancellationToken);
 
         await _budgetRepository.AddAsync(budgetResult.Value, cancellationToken);
+        await _renewer.RenewUpToTodayAsync(budgetResult.Value, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return Result.Success(BudgetDto.FromEntity(budgetResult.Value));
+        return Result.Success(BudgetDto.FromEntity(budgetResult.Value, _timeProvider.GetUtcNow().UtcDateTime));
     }
 }

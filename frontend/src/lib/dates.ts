@@ -56,15 +56,9 @@ export function formatRange({ from, to }: DateRange): string {
     .formatRange(toTime(from), toTime(to));
 }
 
-/**
- * The day whose budgets to show for a month: today in the current month, otherwise the
- * month's last day. Noon keeps it inside the day.
- */
-export function budgetDateForMonth(year: number, month: number, now: Date = new Date()): string {
-  const today = todayForInput(now);
-  const lastDay = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
-  const day = lastDay.slice(0, 7) === today.slice(0, 7) ? today : lastDay;
-  return `${day}T12:00:00Z`;
+/** The first and last day of a month, where January is 1. */
+export function monthRange(year: number, month: number): DateRange {
+  return { from: toDate(Date.UTC(year, month - 1, 1)), to: toDate(Date.UTC(year, month, 0)) };
 }
 
 /** An API date as a `datetime-local` value, unshifted. */

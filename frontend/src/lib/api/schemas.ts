@@ -1,10 +1,16 @@
 import { z } from 'zod';
 
+// The API has the same limit
+const amountSchema = z
+  .number('Enter an amount')
+  .positive('Enter an amount above zero')
+  .max(999_999_999.99, 'Enter at most 999,999,999.99');
+
 export const createTransactionSchema = z.object({
-  amount: z.number().positive('Amount must be positive'),
+  amount: amountSchema,
   currency: z.literal('USD'), // The only one we support for now
   date: z.string().min(1, 'Date is required'),
-  description: z.string().min(1, 'Description is required'),
+  description: z.string().trim().min(1, 'Description is required').max(500, 'Use up to 500 characters'),
   categoryId: z.guid('Please select a category'),
   type: z.enum(['Income', 'Expense']),
   notes: z.string().max(1000, 'Notes can have up to 1000 characters').optional(),
@@ -20,9 +26,11 @@ const alertLevelsSchema = z
   .min(1, 'Choose at least one')
   .max(5, 'Choose up to five');
 
+const budgetNameSchema = z.string().trim().min(1, 'Name is required').max(50, 'Use up to 50 characters');
+
 export const createBudgetSchema = z.object({
-  name: z.string().min(1, 'Name is required').max(50),
-  amount: z.number().positive('Amount must be positive'),
+  name: budgetNameSchema,
+  amount: amountSchema,
   currency: z.literal('USD'), // The only one we support for now
   period: budgetPeriodSchema,
   startDate: z.string().min(1, 'Start date is required'),
@@ -31,8 +39,8 @@ export const createBudgetSchema = z.object({
 });
 
 export const updateBudgetSchema = z.object({
-  name: z.string().min(1, 'Name is required').max(50),
-  amount: z.number().positive('Amount must be positive'),
+  name: budgetNameSchema,
+  amount: amountSchema,
   period: budgetPeriodSchema,
   startDate: z.string().min(1, 'Start date is required'),
   categoryId: z.guid().nullable().optional(),

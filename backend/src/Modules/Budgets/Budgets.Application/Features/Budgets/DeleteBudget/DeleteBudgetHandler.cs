@@ -38,10 +38,13 @@ public sealed class DeleteBudgetHandler
         if (budget.UserId != userId)
             return Result.Failure(new Error("Budget.Unauthorized", "You can only delete your own budgets"));
 
-        // The next period may exist already. Deleting a period that is over removes only that period.
-        if (!budget.HasEnded(_timeProvider.GetUtcNow().UtcDateTime))
+        // Whichever period was chosen, the budget stops. Other periods that are over stay as history.
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        foreach (var later in await _budgetRepository.GetLaterPeriodsAsync(budget, cancellationToken))
         {
-            foreach (var later in await _budgetRepository.GetLaterPeriodsAsync(budget, cancellationToken))
+            if (later.HasEnded(now))
+                later.StopRenewing();
+            else
                 await _budgetRepository.DeleteAsync(later, cancellationToken);
         }
 

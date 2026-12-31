@@ -64,7 +64,7 @@ internal sealed class SendGridEmailService : IEmailService
         <div class='content'>
             <div class='warning'>
                 <h2>{WebUtility.HtmlEncode(budgetName)}</h2>
-                <p>You've reached <strong>{percentageUsed:F1}%</strong> of your budget limit.</p>
+                <p>You've reached <strong>{(int)percentageUsed}%</strong> of your budget limit.</p>
             </div>
 
             <div class='progress-bar'>
@@ -156,7 +156,7 @@ internal sealed class SendGridEmailService : IEmailService
                 </tr>
                 <tr>
                     <td><strong>Percentage:</strong></td>
-                    <td style='text-align: right;'>{(currentSpent / budgetAmount * 100):F1}%</td>
+                    <td style='text-align: right;'>{(int)(currentSpent / budgetAmount * 100)}%</td>
                 </tr>
             </table>
 

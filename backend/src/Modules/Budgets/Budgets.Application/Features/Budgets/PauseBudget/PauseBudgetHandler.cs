@@ -9,11 +9,13 @@ public sealed class PauseBudgetHandler
 {
     private readonly IBudgetRepository _budgetRepository;
     private readonly IBudgetsUnitOfWork _unitOfWork;
+    private readonly TimeProvider _timeProvider;
 
-    public PauseBudgetHandler(IBudgetRepository budgetRepository, IBudgetsUnitOfWork unitOfWork)
+    public PauseBudgetHandler(IBudgetRepository budgetRepository, IBudgetsUnitOfWork unitOfWork, TimeProvider timeProvider)
     {
         _budgetRepository = budgetRepository;
         _unitOfWork = unitOfWork;
+        _timeProvider = timeProvider;
     }
 
     public Task<Result<BudgetDto>> Handle(Guid id, bool isPaused, Guid userId, CancellationToken cancellationToken = default)
@@ -29,6 +31,6 @@ public sealed class PauseBudgetHandler
                 later.SetPaused(isPaused);
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);
-            return Result.Success(BudgetDto.FromEntity(budget));
+            return Result.Success(BudgetDto.FromEntity(budget, _timeProvider.GetUtcNow().UtcDateTime));
         });
 }

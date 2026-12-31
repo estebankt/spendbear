@@ -28,6 +28,8 @@ A limit for a day, week, month or year, for one category or for all spending.
 
 - Each period is a row of its own. When it ends, the budget renews: a new row for the next period, and the old one stays as history. Rows of one budget share a `SeriesId`.
 - Later periods are counted from the first start date (`AnchorDate`). A budget that starts on the 31st returns to the 31st after a short month.
+- A budget that starts in the past gets its periods up to today when it is saved. The maintenance service, once a minute, adds later ones.
+- Deleting any period stops the budget. Other periods that are over stay as history. Editing a period that is over changes only that one.
 - Spending is never added up step by step. Every event makes the budget ask Spending for the total of its period, so repeating an event changes nothing.
 - Up to five alert levels. Each is reported once per period (`AlertedLevel`). Jumping over several levels at once gives one alert.
 - Going over the limit is reported separately, also once per period.

@@ -114,11 +114,11 @@ The totals cover every page of the filter. `otherCurrencies` counts the transact
 
 | Method and path | What it does | Answer |
 |---|---|---|
-| `GET /api/budgets` | All periods. Filters: `activeOnly`, `categoryId`, `date` (budgets that cover this day) | 200, a list |
-| `POST /api/budgets` | Creates one | 201, the budget |
+| `GET /api/budgets` | All periods. Filters: `activeOnly`, `categoryId`, `date` (budgets that cover this day). Or `from` and `to` (days, both included): every period that shares a day with them | 200, a list |
+| `POST /api/budgets` | Creates one, with every period up to today if it starts in the past | 201, the first period |
 | `PUT /api/budgets/{id}` | Changes it. Same body without `currency` | 200, the budget |
 | `PUT /api/budgets/{id}/paused` | Body: `{ "isPaused": true }` | 200, the budget |
-| `DELETE /api/budgets/{id}` | Deletes it | 204 |
+| `DELETE /api/budgets/{id}` | Deletes this period and stops the budget. Its other periods that are over stay | 204 |
 
 ```json
 // POST /api/budgets
@@ -137,7 +137,9 @@ The totals cover every page of the filter. `otherCurrencies` counts the transact
 - `categoryId`: `null` counts all spending.
 - `alertLevels`: one to five percentages. Without them, `warningThreshold` (80) is the only level.
 
-The answer adds `id`, `endDate`, `currentSpent`, `remainingAmount`, `percentageUsed`, `warningThreshold` (the highest level), `isPaused`, `isExceeded` and `warningTriggered`.
+- `amount`: at most 999,999,999.99, like a transaction's.
+
+The answer adds `id`, `seriesId` (shared by every period of a budget), `hasEnded`, `endDate`, `currentSpent`, `remainingAmount`, `percentageUsed`, `warningThreshold` (the highest level), `isPaused`, `isExceeded` and `warningTriggered`.
 
 ## Analytics
 

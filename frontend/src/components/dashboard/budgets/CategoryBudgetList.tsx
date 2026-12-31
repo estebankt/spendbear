@@ -1,18 +1,19 @@
 import { AnimatePresence } from 'motion/react';
 import Card from '@/components/ui/Card';
 import StateMessage from '@/components/ui/StateMessage';
-import { CategoryBudget } from '@/lib/types';
+import type { BudgetInMonth } from '@/lib/budget-periods';
+import type { CategoryBudget } from '@/lib/types';
 import CategoryBudgetItem from './CategoryBudgetItem';
 
 interface CategoryBudgetListProps {
-  budgets: CategoryBudget[];
+  budgets: BudgetInMonth[];
   onEdit?: (budget: CategoryBudget) => void;
 }
 
 export default function CategoryBudgetList({ budgets, onEdit }: CategoryBudgetListProps) {
   // Closest to the limit first, paused ones last
   const sortedBudgets = [...budgets].sort(
-    (a, b) => Number(a.isPaused) - Number(b.isPaused) || b.percentageUsed - a.percentageUsed
+    ({ main: a }, { main: b }) => Number(a.isPaused) - Number(b.isPaused) || b.percentageUsed - a.percentageUsed
   );
 
   if (budgets.length === 0) {
@@ -27,17 +28,17 @@ export default function CategoryBudgetList({ budgets, onEdit }: CategoryBudgetLi
     );
   }
 
-  const paused = budgets.filter((b) => b.isPaused).length;
-  const active = budgets.filter((b) => !b.isPaused);
-  const over = active.filter((b) => b.isOverBudget).length;
-  const near = active.filter((b) => b.isNearLimit && !b.isOverBudget).length;
+  const paused = budgets.filter(({ main }) => main.isPaused).length;
+  const active = budgets.filter(({ main }) => !main.isPaused);
+  const over = active.filter(({ main }) => main.isOverBudget).length;
+  const near = active.filter(({ main }) => main.isNearLimit && !main.isOverBudget).length;
 
   return (
     <Card title="All budgets" description={`${over} over, ${near} near limit${paused > 0 ? `, ${paused} paused` : ''}`}>
       <div className="divide-y">
         <AnimatePresence initial={false}>
-          {sortedBudgets.map((budget) => (
-            <CategoryBudgetItem key={budget.id} budget={budget} onEdit={onEdit} />
+          {sortedBudgets.map(({ main, others }) => (
+            <CategoryBudgetItem key={main.seriesId} budget={main} others={others} onEdit={onEdit} />
           ))}
         </AnimatePresence>
       </div>

@@ -27,6 +27,7 @@ public static class DependencyInjection
         services.AddScoped<RecalculateBudgetHandler>();
         services.AddScoped<RenewBudgetHandler>();
         services.AddScoped<BudgetSpendingCalculator>();
+        services.AddScoped<BudgetRenewer>();
 
         // Register event handlers with IEventHandler<T>, which is how the dispatcher finds them
         services.AddScoped<IEventHandler<TransactionCreatedEvent>, TransactionChangedEventHandler>();

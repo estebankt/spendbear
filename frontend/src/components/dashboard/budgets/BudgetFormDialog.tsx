@@ -7,7 +7,7 @@ import { createBudgetSchema, type CreateBudgetInput } from '@/lib/api/schemas';
 import { useCreateBudget, useUpdateBudget } from '@/lib/hooks/use-budgets';
 import { useCategories } from '@/lib/hooks/use-categories';
 import { useAlertPreferences } from '@/lib/hooks/use-notifications';
-import { todayForInput } from '@/lib/dates';
+import { formatRange, todayForInput } from '@/lib/dates';
 import Button from '@/components/ui/Button';
 import Dialog from '@/components/ui/Dialog';
 import Field from '@/components/ui/Field';
@@ -37,6 +37,17 @@ export default function BudgetFormDialog({ open, onOpenChange, budget }: BudgetF
   );
 }
 
+type Period = CreateBudgetInput['period'];
+const PERIODS: Period[] = ['Daily', 'Weekly', 'Monthly', 'Yearly'];
+
+/** Months and years start on their first day, so the budget covers what was spent before today too. */
+function suggestedStart(period: Period): string {
+  const today = todayForInput();
+  if (period === 'Monthly') return `${today.slice(0, 8)}01`;
+  if (period === 'Yearly') return `${today.slice(0, 5)}01-01`;
+  return today;
+}
+
 const ALERT_LEVELS = [50, 75, 90, 100];
 
 interface BudgetFormProps {
@@ -55,6 +66,8 @@ function BudgetForm({ budget, defaultWarning, onClose }: BudgetFormProps) {
 
   const {
     control,
+    getValues,
+    setValue,
     register,
     handleSubmit,
     formState: { errors },
@@ -75,7 +88,7 @@ function BudgetForm({ budget, defaultWarning, onClose }: BudgetFormProps) {
           amount: 0,
           currency: 'USD',
           period: 'Monthly',
-          startDate: todayForInput(),
+          startDate: suggestedStart('Monthly'),
           categoryId: null,
           alertLevels: [defaultWarning],
         },
@@ -83,6 +96,12 @@ function BudgetForm({ budget, defaultWarning, onClose }: BudgetFormProps) {
 
   const levels = useController({ control, name: 'alertLevels' }).field;
   const choices = [...new Set([...ALERT_LEVELS, defaultWarning, ...(budget?.alertLevels ?? [])])].sort((a, b) => a - b);
+
+  const handlePeriodChange = (period: Period) => {
+    // Leave a date alone that the customer chose
+    if (!isEditing && PERIODS.map(suggestedStart).includes(getValues('startDate')))
+      setValue('startDate', suggestedStart(period));
+  };
 
   const onSubmit = (data: CreateBudgetInput) => {
     const payload = {
@@ -119,6 +138,14 @@ function BudgetForm({ budget, defaultWarning, onClose }: BudgetFormProps) {
     <Dialog title={isEditing ? 'Edit budget' : 'New budget'} onClose={onClose}>
       <form onSubmit={handleSubmit(onSubmit)} className="flex min-h-0 flex-col">
         <div className="space-y-3 overflow-y-auto p-card">
+          {budget?.hasEnded && (
+            <p className="text-xs text-muted">
+              This period is over (
+              {formatRange({ from: budget.startDate.slice(0, 10), to: budget.endDate.slice(0, 10) })}). Changes
+              apply only to it, not to the periods after it.
+            </p>
+          )}
+
           <Field label="Name" error={errors.name?.message}>
             <input type="text" {...register('name')} className="field" placeholder="Budget name" />
           </Field>
@@ -134,8 +161,8 @@ function BudgetForm({ budget, defaultWarning, onClose }: BudgetFormProps) {
             />
           </Field>
 
-          <Field label="Category" hint="(optional)">
-            <select {...register('categoryId')} className="field">
+          <Field label="Category" hint="(optional)" error={errors.categoryId?.message}>
+            <select {...register('categoryId', { setValueAs: (value) => value || null })} className="field">
               <option value="">All categories</option>
               {categories.map((cat) => (
                 <option key={cat.id} value={cat.id}>
@@ -146,11 +173,13 @@ function BudgetForm({ budget, defaultWarning, onClose }: BudgetFormProps) {
           </Field>
 
           <Field label="Period" hint="(renews automatically)">
-            <select {...register('period')} className="field">
-              <option value="Daily">Daily</option>
-              <option value="Weekly">Weekly</option>
-              <option value="Monthly">Monthly</option>
-              <option value="Yearly">Yearly</option>
+            <select
+              {...register('period', { onChange: (event) => handlePeriodChange(event.target.value) })}
+              className="field"
+            >
+              {PERIODS.map((period) => (
+                <option key={period}>{period}</option>
+              ))}
             </select>
           </Field>
 

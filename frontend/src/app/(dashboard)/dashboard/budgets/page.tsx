@@ -4,7 +4,8 @@ import { useState, useMemo } from 'react';
 import { useBudgets } from '@/lib/hooks/use-budgets';
 import { useCategories } from '@/lib/hooks/use-categories';
 import { mapBudget } from '@/lib/api/mappers';
-import { budgetDateForMonth } from '@/lib/dates';
+import { budgetsInMonth } from '@/lib/budget-periods';
+import { monthRange, todayForInput } from '@/lib/dates';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import Icon from '@/components/ui/Icon';
@@ -31,17 +32,15 @@ export default function BudgetsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editingBudget, setEditingBudget] = useState<ApiBudget | null>(null);
 
-  const query = useBudgets({
-    activeOnly: true,
-    date: budgetDateForMonth(year, month),
-  });
+  const query = useBudgets(monthRange(year, month));
   const { data: budgetsData, isLoading } = query;
   const categoriesQuery = useCategories();
   const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data]);
 
-  const mappedBudgets = useMemo(() => {
-    return (budgetsData ?? []).map((b) => mapBudget(b, categories));
-  }, [budgetsData, categories]);
+  const budgets = useMemo(() => {
+    const periods = (budgetsData ?? []).map((b) => mapBudget(b, categories));
+    return budgetsInMonth(periods, monthRange(year, month), todayForInput());
+  }, [budgetsData, categories, year, month]);
 
   const isCurrentMonth = year === now.getFullYear() && month === now.getMonth() + 1;
   const daysInMonth = new Date(year, month, 0).getDate();
@@ -92,14 +91,14 @@ export default function BudgetsPage() {
         <>
           {/* Summary Cards */}
           <BudgetSummaryCards
-            budgets={mappedBudgets}
+            budgets={budgets.map(({ main }) => main)}
             daysRemaining={daysRemaining}
             totalDaysInMonth={daysInMonth}
           />
 
           {/* Category Budget List */}
           <CategoryBudgetList
-            budgets={mappedBudgets}
+            budgets={budgets}
             onEdit={(budget) => {
               const raw = budgetsData.find((b) => b.id === budget.id);
               if (raw) { setEditingBudget(raw); setFormOpen(true); }

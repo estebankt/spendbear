@@ -1,3 +1,5 @@
+import type { DateRange } from './dates';
+
 /** What the components show. The mappers make these from the API's answers. */
 
 // Transaction Types
@@ -30,6 +32,8 @@ export enum BudgetPeriod {
 
 export interface CategoryBudget {
   id: string;
+  /** Shared by every period of the same budget */
+  seriesId: string;
   name: string;
   category: string;
   categoryId: string;
@@ -40,6 +44,10 @@ export interface CategoryBudget {
   remaining: number;
   percentageUsed: number;
   period: BudgetPeriod;
+  /** First and last day, both included */
+  range: DateRange;
+  /** The period is over. Another one of the same budget may be running */
+  hasEnded: boolean;
   warningThreshold: number; // percentage
   /** Sends no alerts, and is left out of the totals */
   isPaused: boolean;

@@ -57,6 +57,20 @@ public sealed class BudgetRepository : IBudgetRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<List<Budget>> GetBudgetsInRangeAsync(
+        Guid userId,
+        DateTime from,
+        DateTime to,
+        Guid? categoryId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _context.Budgets
+            .Where(b => b.UserId == userId && b.StartDate <= to && b.EndDate >= from)
+            .Where(b => categoryId == null || b.CategoryId == categoryId)
+            .OrderBy(b => b.StartDate)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<List<Budget>> GetLaterPeriodsAsync(Budget budget, CancellationToken cancellationToken = default)
     {
         return await _context.Budgets

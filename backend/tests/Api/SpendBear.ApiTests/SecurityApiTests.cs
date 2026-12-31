@@ -379,7 +379,7 @@ public class SecurityApiTests : ApiTestBase
     private static object Budget(Guid categoryId) => new
     {
         name = "Food", amount = 100, currency = "USD", period = "Monthly",
-        startDate = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1, 0, 0, 0, DateTimeKind.Utc),
+        startDate = DateTime.UtcNow.Date, // Not the 1st: on the month's last day the next period exists already
         categoryId, warningThreshold = 80
     };
 

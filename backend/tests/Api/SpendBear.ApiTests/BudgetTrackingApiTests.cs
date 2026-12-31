@@ -224,6 +224,103 @@ public class BudgetTrackingApiTests : ApiTestBase
             .GetProperty("categoryId").GetGuid().Should().Be(replacement);
     }
 
+    [Fact]
+    public async Task ABackdatedBudget_ShowsItsCurrentPeriodAtOnce()
+    {
+        var category = await CreateCategoryAsync();
+        var start = Today.AddDays(-15);
+        await CreateTransactionAsync(category, 5m);
+
+        var id = (await CreateBudgetAsync(category, 100m, "Weekly", start)).GetProperty("id").GetGuid();
+
+        // No waiting: the maintenance service is not needed for this
+        var current = (await BudgetsAsync($"from={Today:yyyy-MM-dd}&to={Today:yyyy-MM-dd}", category)).Should().ContainSingle().Subject;
+        current.GetProperty("seriesId").GetGuid().Should().Be(id);
+        current.GetProperty("startDate").GetDateTime().Should().Be(start.AddDays(14));
+        current.GetProperty("currentSpent").GetDecimal().Should().Be(5m);
+        current.GetProperty("hasEnded").GetBoolean().Should().BeFalse();
+
+        // The same when the start is moved back later
+        var edit = await Client.PutAsJsonAsync($"/api/budgets/{current.GetProperty("id").GetGuid()}", new
+        {
+            name = "Moved", amount = 100m, period = "Weekly", startDate = Today.AddDays(-8), categoryId = category, warningThreshold = 80
+        });
+        edit.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await BudgetsAsync($"from={Today:yyyy-MM-dd}&to={Today:yyyy-MM-dd}", category)).Should().ContainSingle()
+            .Which.GetProperty("name").GetString().Should().Be("Moved");
+        (await PeriodsAsync(id)).Count(p => p.IsLatestPeriod).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task DailyBudgets_CountEachDayOnItsOwn()
+    {
+        var category = await CreateCategoryAsync();
+        await CreateBudgetAsync(category, 20m, "Daily", Today.AddDays(-3));
+        await CreateTransactionAsync(category, 30m, Today.AddDays(-1).AddHours(23));
+        await CreateTransactionAsync(category, 7m, Today);
+
+        await EventuallyAsync(async () =>
+            (await BudgetsAsync($"from={Today.AddDays(-3):yyyy-MM-dd}&to={Today:yyyy-MM-dd}", category))
+                .Select(b => b.GetProperty("currentSpent").GetDecimal()).Should().Equal(0m, 0m, 30m, 7m));
+    }
+
+    [Fact]
+    public async Task BudgetsOfARange_IncludeEveryPeriodThatSharesADayWithIt()
+    {
+        var category = await CreateCategoryAsync();
+        var start = new DateTime(2026, 1, 30, 0, 0, 0, DateTimeKind.Utc);
+        await CreateBudgetAsync(category, 50m, "Monthly", start);
+
+        (await BudgetsAsync("from=2026-03-01&to=2026-03-31", category))
+            .Select(b => b.GetProperty("startDate").GetDateTime().ToString("MM-dd")).Should().Equal("02-28", "03-30");
+        (await BudgetsAsync("from=2026-02-27&to=2026-02-27", category)).Should().ContainSingle("the last day counts");
+        (await BudgetsAsync("from=2026-01-01&to=2026-01-29", category)).Should().BeEmpty();
+
+        foreach (var query in new[] { "from=2026-03-01", "to=2026-03-01", "from=2026-03-02&to=2026-03-01" })
+            (await Client.GetAsync($"/api/budgets?{query}")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task DeletingAPeriodThatIsOver_StopsTheBudgetAndKeepsTheOtherOldPeriods()
+    {
+        var category = await CreateCategoryAsync();
+        var start = Today.AddDays(-22);
+        var id = (await CreateBudgetAsync(category, 100m, "Weekly", start)).GetProperty("id").GetGuid();
+        (await PeriodsAsync(id)).Should().HaveCountGreaterThanOrEqualTo(4);
+
+        (await Client.DeleteAsync($"/api/budgets/{id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        await RunMaintenanceAsync();
+
+        var left = await PeriodsAsync(id);
+        left.Select(p => p.StartDate).Should().Equal(start.AddDays(7), start.AddDays(14));
+        left.Should().OnlyContain(p => !p.IsLatestPeriod);
+    }
+
+    [Theory]
+    [InlineData("1000000000", HttpStatusCode.BadRequest)]
+    [InlineData("99999999999999999", HttpStatusCode.BadRequest)]
+    [InlineData("999999999.99", HttpStatusCode.Created)]
+    public async Task VeryLargeAmounts_AreRefusedWithAReason(string text, HttpStatusCode expected)
+    {
+        var amount = decimal.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
+        var category = await CreateCategoryAsync();
+        var budget = await Client.PostAsJsonAsync("/api/budgets", new
+        {
+            name = "Huge", amount, currency = "USD", period = "Monthly", startDate = Today, categoryId = category, warningThreshold = 80
+        });
+        var transaction = await Client.PostAsJsonAsync("/api/spending/transactions", TransactionBody(category, amount, null, "Expense"));
+
+        foreach (var response in new[] { budget, transaction })
+        {
+            response.StatusCode.Should().Be(expected);
+            if (expected == HttpStatusCode.BadRequest)
+                (await response.Content.ReadAsStringAsync()).Should().Contain("at most $999,999,999.99");
+        }
+    }
+
+    private async Task<List<JsonElement>> BudgetsAsync(string query, Guid category) =>
+        (await Client.GetFromJsonAsync<JsonElement>($"/api/budgets?{query}&categoryId={category}")).EnumerateArray().ToList();
+
     private Task RunMaintenanceAsync() =>
         Factory.Services.GetServices<IHostedService>().OfType<BudgetMaintenanceService>().Single()
             .RunOnceAsync(CancellationToken.None);

@@ -37,9 +37,12 @@ public static class DuplicateFinder
         return matches;
     }
 
-    /// <summary>Same day and description too: almost certainly the same statement again.</summary>
+    /// <summary>
+    /// Same day too, and the same description or from a statement: almost certainly the same statement
+    /// again. The AI doesn't always word a description the same way, so for those it can't count.
+    /// </summary>
     public static bool IsCertain(ParsedTransaction row, LedgerEntry entry)
-        => DateOnly.FromDateTime(row.Date) == entry.Date && SameDescription(row, entry);
+        => DateOnly.FromDateTime(row.Date) == entry.Date && (entry.IsImported || SameDescription(row, entry));
 
     private static bool SameDescription(ParsedTransaction row, LedgerEntry entry)
         => string.Equals(row.Description.Trim(), entry.Description.Trim(), StringComparison.OrdinalIgnoreCase);

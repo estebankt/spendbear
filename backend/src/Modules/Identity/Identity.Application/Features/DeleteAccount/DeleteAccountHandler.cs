@@ -39,6 +39,13 @@ public sealed class DeleteAccountHandler
         if (user is null)
             return Result.Failure(IdentityErrors.UserNotFound);
 
+        // The customer is promised that the login goes too, so don't delete half
+        if (!_login.IsAvailable)
+        {
+            _logger.LogCritical("Accounts can't be deleted: Auth0:ManagementClientId and ManagementClientSecret are not set. See documentation/OPERATIONS.md");
+            return Result.Failure(IdentityErrors.DeletionUnavailable);
+        }
+
         // An event handled meanwhile can write a total, an alert or another event. So repeat until
         // a round finds no events: nothing was being handled then, and nothing follows.
         var round = 0;

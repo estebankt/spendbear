@@ -1,24 +1,25 @@
 import { useCallback } from 'react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 
 /** Filters kept in the address, so a reload, the back button and a shared link keep them. */
 export function useUrlParams() {
   const params = useSearchParams();
-  const pathname = usePathname();
-  const router = useRouter();
 
   /** Null removes a parameter. */
   const setParams = useCallback(
     (changes: Record<string, string | null>) => {
-      const next = new URLSearchParams(params);
+      // From the address itself, which changes at once. `params` follows a moment later, so a second
+      // quick change would undo the first.
+      const next = new URLSearchParams(window.location.search);
       for (const [name, value] of Object.entries(changes)) {
         if (value === null) next.delete(name);
         else next.set(name, value);
       }
       const query = next.toString();
-      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+      // Next.js updates useSearchParams after this
+      window.history.replaceState(null, '', query ? `?${query}` : window.location.pathname);
     },
-    [params, pathname, router]
+    []
   );
 
   return [params, setParams] as const;

@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { useDropzone } from 'react-dropzone';
-import { toast } from 'sonner';
 import { useCategories } from '@/lib/hooks/use-categories';
 import {
   useCancelImport,
@@ -169,6 +168,10 @@ export default function StatementImportDialog({ initialId, onClose }: StatementI
           Found {plural(rows.length)} in <span className="text-ink">{upload.originalFileName}</span>. Correct
           what is wrong and untick what you don&apos;t want.
         </p>
+        <p>
+          Payments, refunds, fees and taxes on the statement are usually left out. Add any you want to track
+          by hand.
+        </p>
         {uncheckedDuplicates > 0 && (
           <p className="text-warning">
             {uncheckedDuplicates} {uncheckedDuplicates === 1 ? 'is' : 'are'} unticked because the same
@@ -205,10 +208,11 @@ function ImportFrame({ title, onClose, busy, footer, children }: ImportFrameProp
 }
 
 function ChooseFile({ onFile }: { onFile: (file: File) => void }) {
+  const [refusal, setRefusal] = useState<string | null>(null);
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDropAccepted: ([file]) => onFile(file),
     onDropRejected: ([rejection]) =>
-      toast.error(
+      setRefusal(
         rejection.errors[0]?.code === 'file-too-large'
           ? `The file is larger than ${MAX_FILE_MB} MB`
           : 'Choose one PDF file'
@@ -236,6 +240,7 @@ function ChooseFile({ onFile }: { onFile: (file: File) => void }) {
           Up to {MAX_FILE_MB} MB. The statement text is sent to OpenAI to pick out the transactions.
         </p>
       </div>
+      {refusal && <p role="alert" className="mt-2 text-sm text-danger">{refusal}</p>}
     </div>
   );
 }

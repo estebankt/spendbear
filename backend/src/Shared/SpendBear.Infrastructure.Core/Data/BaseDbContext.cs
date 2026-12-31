@@ -67,16 +67,19 @@ public abstract class BaseDbContext : DbContext, IUnitOfWork
             .Where(a => a.DomainEvents.Count > 0)
             .ToList();
 
+        // Events are handled in the order of CreatedAt, so it follows the order they were raised in
+        var now = DateTime.UtcNow;
         var messages = aggregates
             .SelectMany(a => a.DomainEvents)
-            .Select(ToOutboxMessage)
+            .OrderBy(domainEvent => domainEvent.OccurredOn)
+            .Select((domainEvent, index) => ToOutboxMessage(domainEvent, now.AddMicroseconds(index)))
             .ToList();
 
         Set<OutboxMessage>().AddRange(messages);
         return new PendingEvents(aggregates, messages);
     }
 
-    private OutboxMessage ToOutboxMessage(IDomainEvent domainEvent)
+    private OutboxMessage ToOutboxMessage(IDomainEvent domainEvent, DateTime createdAt)
     {
         var eventType = domainEvent.GetType();
         return new OutboxMessage
@@ -85,7 +88,7 @@ public abstract class BaseDbContext : DbContext, IUnitOfWork
             EventType = $"{eventType.FullName}, {eventType.Assembly.GetName().Name}",
             Payload = JsonSerializer.Serialize(domainEvent, eventType, JsonOptions),
             OccurredOn = DateTime.SpecifyKind(domainEvent.OccurredOn, DateTimeKind.Utc),
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = createdAt,
             SourceModule = GetType().Name.Replace("DbContext", "")
         };
     }

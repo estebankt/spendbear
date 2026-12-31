@@ -159,7 +159,8 @@ public class IdentityController : ControllerBase
     /// Delete the authenticated user and everything stored about them. This cannot be undone.
     /// </summary>
     /// <response code="204">Account deleted</response>
-    /// <response code="503">The data is gone, but Auth0 didn't remove the login. Ask again</response>
+    /// <response code="503">User.LoginNotRemoved: the data is gone, but Auth0 didn't remove the login. Ask again.
+    /// User.DeletionUnavailable: removing logins is not set up, and nothing was deleted</response>
     /// <response code="401">Missing or invalid authentication token</response>
     /// <response code="404">User profile not found</response>
     [HttpDelete("me")]
@@ -173,7 +174,7 @@ public class IdentityController : ControllerBase
         var result = await _deleteAccountHandler.Handle(auth0Id);
         if (result.IsSuccess)
             return NoContent();
-        return result.Error == IdentityErrors.LoginNotRemoved
+        return result.Error == IdentityErrors.LoginNotRemoved || result.Error == IdentityErrors.DeletionUnavailable
             ? StatusCode(StatusCodes.Status503ServiceUnavailable, result.Error)
             : NotFound(result.Error);
     }

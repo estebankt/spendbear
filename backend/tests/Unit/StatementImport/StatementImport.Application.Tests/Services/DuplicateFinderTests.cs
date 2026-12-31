@@ -37,6 +37,16 @@ public class DuplicateFinderTests
     }
 
     [Fact]
+    public void SameDayFromAStatement_IsCertain_HoweverItIsWorded()
+    {
+        var entry = Entry(5, 5m, "Steam Games") with { IsImported = true };
+
+        DuplicateFinder.IsCertain(Row(5, 5m, "Steamgames.com"), entry).Should().BeTrue();
+        DuplicateFinder.IsCertain(Row(6, 5m, "Steamgames.com"), entry).Should().BeFalse();
+        DuplicateFinder.IsCertain(Row(5, 5m, "Steamgames.com"), entry with { IsImported = false }).Should().BeFalse();
+    }
+
+    [Fact]
     public void Refunds_MatchIncome()
     {
         var refund = Row(5, -20m, "Refund");

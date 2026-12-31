@@ -7,6 +7,7 @@ test('the name, theme and alerts are kept', async ({ page, customer }) => {
   await page.getByLabel('Last name').fill('Soto');
   await page.getByRole('button', { name: 'Save name' }).click();
   await expect(page.getByText('Beatriz Soto')).toBeVisible(); // In the sidebar
+  await expect(page.getByText('BS', { exact: true })).toBeVisible();
 
   const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   expect(await background()).toBe('rgb(250, 250, 248)');
@@ -59,6 +60,9 @@ test('own categories can be added, changed and deleted, and nothing is lost', as
   await dialog.getByRole('button', { name: 'Add transaction' }).click();
   await expect(page.getByText('For the second hive')).toBeVisible();
   await expect(page.getByRole('cell', { name: 'Bees', exact: true })).toBeVisible();
+
+  await page.getByLabel('Search transactions').fill('second hive'); // Also looks in notes
+  await expect(page.getByText('1 transaction, page 1 of 1')).toBeVisible();
 
   await page.goto('/dashboard/settings');
   await page.getByRole('button', { name: 'Delete Bees' }).click();

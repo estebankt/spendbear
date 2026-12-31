@@ -7,7 +7,9 @@ public record MonthlyCategoryTotal(DateOnly Month, Guid CategoryId, bool IsIncom
 public record DailyCategoryTotal(DateOnly Date, Guid CategoryId, bool IsIncome, decimal Total);
 
 /// <summary>One transaction in the customer's ledger.</summary>
-public record LedgerEntry(Guid Id, DateOnly Date, string Description, decimal Amount, string Currency, bool IsIncome);
+/// <param name="IsImported">It came from a statement, not entered by hand.</param>
+public record LedgerEntry(
+    Guid Id, DateOnly Date, string Description, decimal Amount, string Currency, bool IsIncome, bool IsImported = false);
 
 public interface ITransactionReadService
 {

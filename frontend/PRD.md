@@ -53,7 +53,7 @@ Deliver a fast, intuitive, and delightful expense tracking experience that makes
 
 **Acceptance Criteria:**
 - ✅ Auth0 login redirects
-- ✅ First-time users are registered in backend via `POST /api/identity/register`
+- ✅ First-time users confirm that they want an account, and are then registered in backend via `POST /api/identity/register`
 - ✅ Auth state persists across browser sessions
 - ✅ Loading spinner shows during authentication check. *A placeholder of the page instead of a spinner*
 - ✅ Failed auth displays user-friendly error message

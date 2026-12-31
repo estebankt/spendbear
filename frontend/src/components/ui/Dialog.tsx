@@ -14,19 +14,41 @@ interface DialogProps {
   children: React.ReactNode;
 }
 
-/** Mount it only while open, inside an AnimatePresence so that it can fade out. */
+const CONTROLS = 'a[href], button, input, select, textarea, summary, [tabindex]';
+
+/** Moves from the last control to the first and back, so Tab never reaches the page behind. */
+function keepFocusInside(event: KeyboardEvent, panel: HTMLElement) {
+  const controls = [...panel.querySelectorAll<HTMLElement>(CONTROLS)].filter(
+    (control) => control.tabIndex >= 0 && !control.matches(':disabled') && control.getClientRects().length > 0
+  );
+  const active = document.activeElement;
+  const isOnControl = active !== panel && panel.contains(active);
+  const edge = event.shiftKey ? controls[0] : controls.at(-1);
+  if (isOnControl && active !== edge) return;
+
+  event.preventDefault();
+  (event.shiftKey ? controls.at(-1) : controls[0])?.focus();
+}
+
+/**
+ * Mount it only while open, inside an AnimatePresence so that it can fade out.
+ * It starts on the input with `data-autofocus`, if there is one.
+ */
 export default function Dialog({ title, onClose, busy = false, wide = false, children }: DialogProps) {
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
-    panelRef.current?.focus();
+    const start = panelRef.current?.querySelector<HTMLInputElement>('input[data-autofocus]');
+    (start ?? panelRef.current)?.focus();
+    start?.select();
     return () => opener?.focus();
   }, []);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !busy) onClose();
+      if (event.key === 'Tab' && panelRef.current) keepFocusInside(event, panelRef.current);
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);

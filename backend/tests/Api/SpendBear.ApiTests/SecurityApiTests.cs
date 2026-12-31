@@ -259,6 +259,22 @@ public class SecurityApiTests : ApiTestBase
     }
 
     [Fact]
+    public async Task Delete_WhenLoginsCannotBeRemoved_DeletesNothing()
+    {
+        var ana = await CustomerAsync("ana");
+        await CreateCategoryAsync(ana, "Food");
+        var id = (await ana.GetFromJsonAsync<JsonElement>("/api/identity/me")).GetProperty("id").GetGuid();
+        var before = await StoredRowsAsync(id);
+        _logins.IsAvailable = false;
+
+        var response = await ana.DeleteAsync("/api/identity/me");
+
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString().Should().Be("User.DeletionUnavailable");
+        (await StoredRowsAsync(id)).Should().BeEquivalentTo(before);
+    }
+
+    [Fact]
     public async Task Alerts_FollowThePreferences()
     {
         var ana = await CustomerAsync("ana");
@@ -473,6 +489,7 @@ public class SecurityApiTests : ApiTestBase
 
     private sealed class FakeLogins : ILoginRemover
     {
+        public bool IsAvailable { get; set; } = true;
         public bool Fails { get; set; }
         public List<string> Removed { get; } = [];
 

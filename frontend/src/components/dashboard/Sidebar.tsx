@@ -19,11 +19,23 @@ interface SidebarProps {
 
 const LOGOUT = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-muted transition-colors hover:bg-sunken hover:text-ink';
 
+/** Without a picture, Auth0 gives one with the initials of the email address. Ours follow the name. */
+function ownPicture(picture?: string): string | undefined {
+  return picture && !/^https:\/\/([a-z]+\.)?(gravatar|auth0)\.com\//.test(picture) ? picture : undefined;
+}
+
+function initials(name?: string): string {
+  const words = name?.split(/\s+/).filter(Boolean) ?? [];
+  const letters = [words[0], words.length > 1 ? words.at(-1) : undefined].map((word) => (word ? [...word][0] : ''));
+  return letters.join('').toUpperCase() || 'U';
+}
+
 /** Full sidebar from 768px. Below that, a slim top bar; navigation moves to MobileNav. */
 export default function Sidebar({ user }: SidebarProps) {
   const pathname = usePathname();
   const { data: account } = useCurrentUser();
   const name = account ? `${account.firstName} ${account.lastName}`.trim() : user.name;
+  const picture = ownPicture(user.picture);
 
   return (
     <aside className="relative flex shrink-0 items-center justify-between border-b bg-surface px-gutter py-2 md:w-52 md:flex-col md:items-stretch md:justify-start md:border-b-0 md:border-r md:p-0">
@@ -55,11 +67,11 @@ export default function Sidebar({ user }: SidebarProps) {
       </nav>
 
       <div className="flex items-center gap-2.5 md:border-t md:p-3">
-        {user.picture ? (
-          <img src={user.picture} alt="" className="h-7 w-7 rounded-full" />
+        {picture ? (
+          <img src={picture} alt="" className="h-7 w-7 rounded-full" />
         ) : (
           <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-full bg-sunken text-xs font-semibold text-ink">
-            {name?.charAt(0) || 'U'}
+            {initials(name)}
           </span>
         )}
         <div className="hidden min-w-0 flex-1 md:block">

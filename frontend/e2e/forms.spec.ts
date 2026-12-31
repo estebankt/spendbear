@@ -31,6 +31,23 @@ test('a transaction can be added, edited and deleted', async ({ page, customer }
   await expect(page.getByText('No transactions found')).toBeVisible();
 });
 
+test('the keyboard stays inside an open dialog', async ({ page, customer }) => {
+  void customer;
+  await page.goto('/dashboard/transactions');
+  await page.getByRole('button', { name: 'Add transaction' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Amount')).toBeFocused();
+
+  const submit = dialog.getByRole('button', { name: 'Add transaction' });
+  await dialog.getByRole('heading').click(); // Not a control, so the dialog itself has the focus
+  await page.keyboard.press('Shift+Tab');
+  await expect(submit).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(submit).toBeFocused();
+});
+
 test('a budget follows the spending, and alerts when it is exceeded', async ({ page, customer }) => {
   void customer;
   await page.goto('/dashboard/budgets');

@@ -44,7 +44,9 @@ export function LedgerRow({ transaction, showTime = false, actions, animated = f
   const isIncome = transaction.type === TransactionType.Income;
   const day = { month: 'short', day: '2-digit' } as const;
   const date = formatCalendarDate(transaction.date, day);
-  const dateTime = showTime
+  // Imported transactions have no time, which is stored as midnight
+  const hasTime = !transaction.date.includes('T00:00:00');
+  const dateTime = showTime && hasTime
     ? formatCalendarDate(transaction.date, { ...day, hour: '2-digit', minute: '2-digit' })
     : date;
 

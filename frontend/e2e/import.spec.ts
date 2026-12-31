@@ -39,7 +39,9 @@ test('a statement is reviewed, corrected and imported once', async ({ page, cust
   await page.getByRole('button', { name: 'Import PDF' }).click();
   await page.getByRole('button', { name: 'Open', exact: true }).click();
   await expect(page.getByLabel('Import Coffee Shop')).not.toBeChecked();
-  await expect(page.getByRole('button', { name: 'Import 1 transaction' })).toBeVisible();
+  // Also the one that was worded differently before importing
+  await expect(page.getByLabel('Import Markt')).not.toBeChecked();
+  await expect(page.getByRole('button', { name: 'Import 0 transactions' })).toBeDisabled();
 });
 
 test('a statement that failed can be tried again', async ({ page, customer }) => {

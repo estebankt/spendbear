@@ -205,17 +205,17 @@ public class StatementUploadApiTests : ApiTestBase
     [Fact]
     public async Task SameStatementAgain_StartsUnticked_AndLikelyDuplicatesAreFlagged()
     {
-        await ConfirmAsync(await UploadAndWaitAsync("x", [Row(5, "Coffee", 4.50m), Row(6, "Market", 52.10m)]));
-        await LedgerAsync(2);
+        await ConfirmAsync(await UploadAndWaitAsync("x", [Row(5, "Coffee", 4.50m), Row(5, "Steam Games", 9.99m), Row(6, "Market", 52.10m)]));
+        await LedgerAsync(3);
 
-        var again = await UploadAndWaitAsync("x", [Row(5, "Coffee", 4.50m), Row(7, "MARKET #12", 52.10m), Row(8, "New", 1m)]);
+        var again = await UploadAndWaitAsync("x", [Row(5, "Coffee", 4.50m), Row(5, "Steamgames.com", 9.99m), Row(7, "MARKET #12", 52.10m), Row(8, "New", 1m)]);
 
         again.GetProperty("parsedTransactions").EnumerateArray()
             .Select(r => (
                 r.GetProperty("description").GetString(),
                 r.GetProperty("isIncluded").GetBoolean(),
                 r.GetProperty("possibleDuplicate").ValueKind != JsonValueKind.Null))
-            .Should().Equal(("Coffee", false, true), ("MARKET #12", true, true), ("New", true, false));
+            .Should().Equal(("Coffee", false, true), ("Steamgames.com", false, true), ("MARKET #12", true, true), ("New", true, false));
     }
 
     private static RawParsedTransaction Row(int day, string description, decimal amount)

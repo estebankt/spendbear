@@ -16,10 +16,9 @@ public class SummaryRowFilterTests
     [InlineData("Closing Balance")]
     [InlineData("MINIMUM PAYMENT DUE")]
     [InlineData("Payment Due Date: 01/15/2026")]
-    [InlineData("FINANCE CHARGE")]
-    [InlineData("Interest Charge")]
-    [InlineData("LATE FEE")]
-    [InlineData("Annual Fee")]
+    [InlineData("TOTAL INTEREST CHARGED")]
+    [InlineData("Deferred Interest")]
+    [InlineData("Total taxes")]
     [InlineData("Credit Limit: $5,000.00")]
     [InlineData("Available Credit")]
     [InlineData("Year-to-Date Totals")]
@@ -44,6 +43,12 @@ public class SummaryRowFilterTests
     [InlineData("Shell Gas Station")]
     [InlineData("Netflix Subscription")]
     [InlineData("Uber Trip")]
+    [InlineData("LATE FEE")]
+    [InlineData("Annual Fee")]
+    [InlineData("Foreign Transaction Fee")]
+    [InlineData("Sales tax")]
+    [InlineData("FINANCE CHARGE")]
+    [InlineData("Interest Charge on Purchases")]
     public void IsSummaryRow_RealTransaction_ReturnsFalse(string description)
     {
         var transaction = new RawParsedTransaction(

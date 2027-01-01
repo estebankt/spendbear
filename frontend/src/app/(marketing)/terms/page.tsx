@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import LegalPage, { CONTACT_EMAIL } from '@/components/marketing/LegalPage';
+import LegalPage, { CONTACT } from '@/components/marketing/LegalPage';
 
 export const metadata: Metadata = { title: 'Terms - SpendBear' };
 
@@ -41,10 +41,7 @@ export default function TermsPage() {
           title: 'Changes',
           paragraphs: ['SpendBear and these terms can change. The date at the top says when the terms last did.'],
         },
-        {
-          title: 'Questions',
-          paragraphs: [`Write to ${CONTACT_EMAIL}.`],
-        },
+        CONTACT,
       ]}
     />
   );

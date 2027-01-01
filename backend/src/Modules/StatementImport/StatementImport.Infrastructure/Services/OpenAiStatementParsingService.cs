@@ -47,7 +47,7 @@ public class OpenAiStatementParsingService : IStatementParsingService
             var categoryNames = string.Join(", ", availableCategories.Select(c => $"\"{c.Name}\""));
 
             var systemPrompt = $"""
-                You are a financial transaction parser. You will receive the text content of a credit card or bank statement. Extract ONLY individual purchase/charge transactions.
+                You are a financial transaction parser. You will receive the text content of a credit card or bank statement. Extract ONLY individual charges: purchases, fees, taxes and interest.
 
                 For each transaction, return:
                 - date: the transaction date in ISO 8601 format (YYYY-MM-DD)
@@ -64,18 +64,25 @@ public class OpenAiStatementParsingService : IStatementParsingService
                 1. suggestedCategoryName MUST be one of the allowed categories listed above, spelled exactly as shown. Pick the closest match.
                 2. Do NOT invent category names or use synonyms. If unsure, use "Miscellaneous" only as an absolute last resort.
 
+                FEES, TAXES AND INTEREST, in any language, are transactions too, however small:
+                - Include each one that was charged in this statement period and has its own line with its own amount, such as a late fee, an annual fee, a foreign transaction fee, a tax on a purchase, or interest charged on purchases. Return it separately, never added to the purchase.
+                - If its line has no date, use the date of the purchase it belongs to. If there is none, use the statement's closing date.
+                - Statements often repeat fees, taxes and interest in a summary. Return each one ONCE: skip totals, and skip a line in a summary if the same charge is already listed among the transactions.
+                - Skip charges that are only explained or announced, such as interest rates and conditions, and lines with an amount of 0.00.
+                - Skip interest that the bank paid to the customer.
+                - Use the category "Taxes" for taxes and "Miscellaneous" for fees and interest.
+
                 EXCLUDE all of the following — these are NOT transactions:
                 - Payments, credits, refunds, balance transfers
                 - "Total Purchases", "Total This Period", any subtotal or total line
                 - "Previous Balance", "New Balance", "Closing Balance", "Opening Balance"
                 - "Minimum Payment Due", "Payment Due Date"
-                - "Finance Charge", "Interest Charge", "Interest Charged"
-                - "Late Fee", "Annual Fee", "Membership Fee", "Over Limit Fee", "Return Check Fee"
+                - "Total Fees", "Total Taxes", "Total Interest", "Fees Charged" or "Interest Charged" as a sum
                 - "Credit Limit", "Available Credit", "Cash Advance Limit"
                 - "Year-to-Date Totals", "YTD", any year-to-date summary
                 - "Promotional Balance", "Deferred Interest"
                 - "Account Number", "Statement Date", any header/footer metadata
-                - Any line that is clearly a summary, aggregate, or informational row rather than an individual merchant charge
+                - Any line that is clearly a summary, aggregate, or informational row rather than an individual charge
 
                 Return your response as a JSON object with a "transactions" array.
                 """;

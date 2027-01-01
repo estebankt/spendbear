@@ -66,7 +66,7 @@ Listens to: the transaction events.
 Reads a PDF bank statement with AI and lets the customer check the rows before they become transactions.
 
 1. The upload takes the text out of the PDF (PdfPig) and saves it. The PDF itself is never stored.
-2. `StatementParsingWorker` sends the text to OpenAI in the background. The answer arrives bit by bit, and what has been read so far is kept in `ParsingProgress` for the progress bar.
+2. `StatementParsingWorker` sends the text to OpenAI in the background. It picks out purchases, fees, taxes and interest, but no payments or refunds. The answer arrives bit by bit, and what has been read so far is kept in `ParsingProgress` for the progress bar.
 3. The customer reviews: correct a row, leave it out, see possible duplicates.
 4. Confirming raises `StatementImportConfirmedEvent`, and Spending creates the transactions. Doing it twice creates nothing twice.
 

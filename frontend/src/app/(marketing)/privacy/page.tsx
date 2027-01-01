@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import LegalPage, { CONTACT_EMAIL } from '@/components/marketing/LegalPage';
+import LegalPage, { CONTACT } from '@/components/marketing/LegalPage';
 
 export const metadata: Metadata = { title: 'Privacy - SpendBear' };
 
@@ -44,10 +44,7 @@ export default function PrivacyPage() {
             'Deleting removes your data and your login right away. Copies can remain in the database’s backup history for a limited time, until they expire.',
           ],
         },
-        {
-          title: 'Questions',
-          paragraphs: [`Write to ${CONTACT_EMAIL}.`],
-        },
+        CONTACT,
       ]}
     />
   );

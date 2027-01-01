@@ -19,7 +19,7 @@ Update this page in the pull request that changes it.
 
 - [ ] Auth0: allow the API to remove logins ([how](./OPERATIONS.md#removing-logins-from-auth0))
 - [ ] Auth0: look at the red icon on the staging login page. Probably Google login uses Auth0's shared test keys, and needs our own from the Google Cloud console
-- [ ] Privacy policy and terms: approve the text and add a contact address
+- [ ] Privacy policy and terms: approve the text, and add which country's law applies
 - [ ] On staging: import a real statement, change a password, delete an account. The tests replace Auth0 and OpenAI
 
 ## Later

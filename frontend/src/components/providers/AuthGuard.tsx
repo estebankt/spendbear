@@ -1,81 +1,56 @@
 'use client';
 
 import { useUser } from '@auth0/nextjs-auth0/client';
-import { apiErrorMessage, isSignedOut } from '@/lib/api/client';
+import { apiErrorMessage, isNotFound, isSignedOut } from '@/lib/api/client';
 import Button from '@/components/ui/Button';
-import { useCurrentUser, useRegister } from '@/lib/hooks/use-identity';
-import Card from '@/components/ui/Card';
+import { useCurrentUser } from '@/lib/hooks/use-identity';
 import Skeleton from '@/components/ui/Skeleton';
 import StateMessage from '@/components/ui/StateMessage';
+import FinishSignUp from './FinishSignUp';
 
-export default function AuthGuard({ children }: { children: React.ReactNode }) {
-  const { user: auth0User, isLoading: auth0Loading } = useUser();
-  const { isLoading: backendLoading, error: backendError } = useCurrentUser();
-  const registerMutation = useRegister();
+interface AuthGuardProps {
+  children: React.ReactNode;
+  sidebar: React.ReactNode;
+  mobileNav: React.ReactNode;
+}
 
-  const is404 =
-    backendError &&
-    'response' in (backendError as unknown as Record<string, unknown>) &&
-    (backendError as unknown as { response?: { status?: number } }).response?.status === 404;
-
-  // Show loading while Auth0 or backend user is loading, or while the account is created
-  if (auth0Loading || backendLoading || registerMutation.isPending) {
-    return (
-      <div role="status" className="mx-auto max-w-7xl">
-        <span className="sr-only">Loading your account</span>
-        <Skeleton className="mb-4 h-10 w-48" />
-        <Skeleton className="mb-4 h-20 w-full" />
-        <Skeleton className="h-80 w-full" />
-      </div>
-    );
-  }
+/** The frame of the app, with the page in it once the customer's account is there. */
+export default function AuthGuard({ children, sidebar, mobileNav }: AuthGuardProps) {
+  const { user, isLoading: isUserLoading } = useUser();
+  const { data: account, isLoading: isAccountLoading, error } = useCurrentUser();
 
   // Logging in alone never creates an account, also not after deleting it
-  if (is404 && auth0User && registerMutation.isIdle) {
-    const create = () =>
-      registerMutation.mutate({
-        firstName: auth0User.given_name || auth0User.nickname || 'User',
-        lastName: auth0User.family_name || '',
-      });
-    return (
-      <Card className="mx-auto max-w-md">
-        <StateMessage
-          kind="empty"
-          title="Create your SpendBear account"
-          description={`There is no account for ${auth0User.email ?? 'this login'} yet.`}
-          action={
-            <>
-              <Button variant="secondary" size="sm" href="/auth/logout">Log out</Button>
-              <Button size="sm" onClick={create}>Create account</Button>
-            </>
-          }
-        />
-        <p className="border-t px-card py-3 text-center text-xs text-muted">
-          See our <a href="/terms" className="underline hover:text-ink">terms</a> and{' '}
-          <a href="/privacy" className="underline hover:text-ink">privacy policy</a>.
-        </p>
-      </Card>
-    );
-  }
+  if (user && !account && isNotFound(error)) return <FinishSignUp user={user} />;
 
-  // If there's any unrecoverable error (non-404, or failed registration), show error
-  const error = registerMutation.error ?? backendError;
-  if ((backendError && !is404 && !registerMutation.isSuccess) || registerMutation.isError) {
-    return (
-      <StateMessage
-        kind="error"
-        title={registerMutation.isError ? 'Your account could not be created' : 'Your profile could not be loaded'}
-        description={apiErrorMessage(error, 'Something went wrong on our side.')}
-        action={
-          isSignedOut(error) ? (
-            <Button size="sm" href="/auth/login">Sign in</Button>
-          ) : (
-            <Button variant="secondary" size="sm" onClick={() => window.location.reload()}>Try again</Button>
-          )
-        }
-      />
-    );
-  }
-
-  return <>{children}</>;
+  return (
+    <div data-density="compact" className="flex h-dvh flex-col overflow-hidden md:flex-row">
+      {sidebar}
+      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto scroll-pt-section px-gutter py-section">
+        {isUserLoading || isAccountLoading ? (
+          <div role="status" className="mx-auto max-w-7xl">
+            <span className="sr-only">Loading your account</span>
+            <Skeleton className="mb-4 h-10 w-48" />
+            <Skeleton className="mb-4 h-20 w-full" />
+            <Skeleton className="h-80 w-full" />
+          </div>
+        ) : error && !account ? (
+          <StateMessage
+            kind="error"
+            title="Your profile could not be loaded"
+            description={apiErrorMessage(error, 'Something went wrong on our side.')}
+            action={
+              isSignedOut(error) ? (
+                <Button size="sm" href="/auth/login">Sign in</Button>
+              ) : (
+                <Button variant="secondary" size="sm" onClick={() => window.location.reload()}>Try again</Button>
+              )
+            }
+          />
+        ) : (
+          children
+        )}
+      </main>
+      {mobileNav}
+    </div>
+  );
 }

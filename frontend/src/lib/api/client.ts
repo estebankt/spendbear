@@ -37,6 +37,12 @@ export function parseResponse<T extends z.ZodType>(schema: T, data: unknown): z.
 
 const status = (error: unknown) => (axios.isAxiosError(error) ? error.response?.status : undefined);
 
+/** The API's name for what went wrong, such as "User.EmailNotVerified". */
+export const errorCode = (error: unknown): string | undefined =>
+  axios.isAxiosError(error) ? error.response?.data?.code : undefined;
+
+export const isNotFound = (error: unknown) => status(error) === 404;
+
 export const isSignedOut = (error: unknown) => status(error) === 401;
 
 /** Whether the same request may work a moment later. */

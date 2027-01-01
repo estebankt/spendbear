@@ -87,7 +87,9 @@ test('budget totals keep periods apart and count nothing twice', async ({ page, 
   void customer;
   await page.evaluate(async () => {
     const [category] = await (await fetch('/api/backend/categories')).json();
-    const startDate = `${new Date().toISOString().slice(0, 8)}01T00:00:00Z`;
+    // The month here, like the page. In UTC the next one can have started already
+    const today = new Date();
+    const startDate = new Date(Date.UTC(today.getFullYear(), today.getMonth(), 1)).toISOString();
     for (const [name, amount, period, categoryId] of [
       ['Everything', 2000, 'Monthly', null],
       ['One category', 300, 'Monthly', category.id],

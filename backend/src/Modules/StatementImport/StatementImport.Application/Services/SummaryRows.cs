@@ -2,7 +2,7 @@ using StatementImport.Application.Abstractions;
 
 namespace StatementImport.Application.Services;
 
-/// <summary>Recognizes totals, balances, payments and interest that the AI took for transactions.</summary>
+/// <summary>Recognizes totals, balances and payments that the AI took for transactions.</summary>
 internal static class SummaryRows
 {
     private static readonly string[] SummaryKeywords =
@@ -26,10 +26,6 @@ internal static class SummaryRows
         "minimum due",
         "payment due",
         "amount due",
-        "finance charge",
-        "interest charge",
-        "interest charged",
-        "purchase interest",
         "credit limit",
         "available credit",
         "cash advance limit",

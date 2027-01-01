@@ -169,8 +169,8 @@ export default function StatementImportDialog({ initialId, onClose }: StatementI
           what is wrong and untick what you don&apos;t want.
         </p>
         <p>
-          Fees and taxes are included. Some statements list them twice, so check for repeats. Payments,
-          refunds and interest are usually left out. Add any you want to track by hand.
+          Fees, taxes and interest are included. Some statements list them twice, so check for repeats.
+          Payments and refunds are usually left out. Add any you want to track by hand.
         </p>
         {uncheckedDuplicates > 0 && (
           <p className="text-warning">

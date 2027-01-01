@@ -16,8 +16,8 @@ public class SummaryRowFilterTests
     [InlineData("Closing Balance")]
     [InlineData("MINIMUM PAYMENT DUE")]
     [InlineData("Payment Due Date: 01/15/2026")]
-    [InlineData("FINANCE CHARGE")]
-    [InlineData("Interest Charge")]
+    [InlineData("TOTAL INTEREST CHARGED")]
+    [InlineData("Deferred Interest")]
     [InlineData("Total taxes")]
     [InlineData("Credit Limit: $5,000.00")]
     [InlineData("Available Credit")]
@@ -47,6 +47,8 @@ public class SummaryRowFilterTests
     [InlineData("Annual Fee")]
     [InlineData("Foreign Transaction Fee")]
     [InlineData("Sales tax")]
+    [InlineData("FINANCE CHARGE")]
+    [InlineData("Interest Charge on Purchases")]
     public void IsSummaryRow_RealTransaction_ReturnsFalse(string description)
     {
         var transaction = new RawParsedTransaction(

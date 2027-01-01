@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import { test, expect, addTransactions, signIn } from './support/customer';
 import { STAND_IN_URL } from './support/environment';
@@ -28,11 +29,26 @@ test('a customer can download and delete their data', async ({ page, customer, r
   await expect(page.getByText(`There is no account for ${customer}@example.com yet.`)).toBeVisible();
 });
 
-test('an unverified email address has to be confirmed first', async ({ page, request }) => {
-  await signIn(page, request, 'unverified');
+test('a new customer confirms their email address, and the app opens by itself', async ({ page, request }) => {
+  const name = `unverified-${randomUUID()}`;
+  await signIn(page, request, name, false);
+  await page.goto('/dashboard/settings');
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+  await expect(page.getByText(`${name}@example.com`)).toBeVisible();
+  await expect(page.getByRole('navigation')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'I opened the link' }).click();
+  await expect(page.getByText('Not confirmed yet.')).toBeVisible();
+
+  await request.get(`${STAND_IN_URL}/confirm-for-tests`, { params: { sub: `auth0|${name}` }, ignoreHTTPSErrors: true });
+  await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible({ timeout: 30_000 });
+});
+
+test('an old login whose address is not confirmed is asked to do that', async ({ page, request }) => {
+  await signIn(page, request, 'unverified'); // Says confirmed, but Auth0 disagrees
   await page.goto('/dashboard');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByText(/Confirm your email address/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
 });
 
 test('every page loads, and an unknown address has its own page', async ({ page, customer }) => {

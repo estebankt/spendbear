@@ -4,7 +4,7 @@ import { test as base, expect, type APIRequestContext, type Page } from '@playwr
 import { APP_URL, SESSION_SECRET, STAND_IN_URL } from './environment';
 
 /** Gives the page the session that a login at Auth0 would. */
-export async function signIn(page: Page, request: APIRequestContext, name: string) {
+export async function signIn(page: Page, request: APIRequestContext, name: string, emailVerified = true) {
   const sub = `auth0|${name}`;
   const response = await request.get(`${STAND_IN_URL}/token-for-tests`, { params: { sub }, ignoreHTTPSErrors: true });
   const { token } = await response.json();
@@ -12,7 +12,7 @@ export async function signIn(page: Page, request: APIRequestContext, name: strin
   const scope = 'openid profile email';
   const value = await generateSessionCookie(
     {
-      user: { sub, given_name: 'Ana', email: `${name}@example.com` },
+      user: { sub, given_name: 'Ana', email: `${name}@example.com`, email_verified: emailVerified },
       tokenSet: { accessToken: token, scope, requestedScope: scope, audience: 'api', expiresAt: now + 3600 },
       internal: { sid: name, createdAt: now },
     },
